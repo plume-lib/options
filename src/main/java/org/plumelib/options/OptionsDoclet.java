@@ -174,7 +174,7 @@ import org.plumelib.reflection.Signatures;
 public class OptionsDoclet implements Doclet {
 
   /** The system-specific line separator. */
-  private static final String lineSep = System.lineSeparator();
+  private static final String LINE_SEPARATOR = System.lineSeparator();
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -266,6 +266,7 @@ public class OptionsDoclet implements Doclet {
   }
 
   @Override
+  @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
   public boolean run(DocletEnvironment denv) {
     this.denv = denv;
     postprocessOptions();
@@ -281,8 +282,9 @@ public class OptionsDoclet implements Doclet {
       Class<?> clazz;
       try {
         @BinaryName String className = getBinaryName((TypeElement) doc);
-        // Note: Thread.currentThread().getContextClassLoader() lacks the needed classes.
-        clazz = Class.forName(className, true, OptionsDoclet.class.getClassLoader());
+        @SuppressWarnings("PMD.UseProperClassLoader") // context class loader lacks needed classes
+        ClassLoader loader = OptionsDoclet.class.getClassLoader();
+        clazz = Class.forName(className, true, loader);
       } catch (ClassNotFoundException e) {
         e.printStackTrace();
         for (URI uri : new ClassGraph().getClasspathURIs()) {
@@ -352,24 +354,25 @@ public class OptionsDoclet implements Doclet {
    *
    * <p>Is abstract because it does not provide an implementation of the {@code process} method.
    */
+  /*package*/ @SuppressWarnings("PMD.DataClass") // Doclet.Option requires the getters
   abstract static class DocletOption implements Doclet.Option {
     /** The number of arguments this option will consume. */
-    private int argumentCount;
+    private final int argumentCount;
 
     /** The user-friendly description of the option. */
-    private String description;
+    private final String description;
 
     /**
      * The list of names and aliases that may be used to identify the option. Each starts with "-"
      * or "--".
      */
-    private List<String> names;
+    private final List<String> names;
 
     /**
      * A user-friendly string description of the option's parameters, or the empty string if this
      * option has no parameters.
      */
-    private String parameters;
+    private final String parameters;
 
     /**
      * Creates a new DocletOption.
@@ -380,7 +383,8 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    DocletOption(String name, String parameters, int argumentCount, String description) {
+    /*package*/ DocletOption(
+        String name, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
       this.names = List.of(name);
@@ -397,7 +401,7 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    DocletOption(
+    /*package*/ DocletOption(
         String name, String alias, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
@@ -635,7 +639,7 @@ public class OptionsDoclet implements Doclet {
   @RequiresNonNull("docFile")
   @SuppressWarnings("PMD.AssignmentInOperand") // idiomatic read-until-null loop
   private String newDocFileText() {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     try (BufferedReader doc = Files.newBufferedReader(docFile.toPath(), UTF_8)) {
       String docline;
       boolean replacing = false;
@@ -802,7 +806,7 @@ public class OptionsDoclet implements Doclet {
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToHtml(int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
 
     Set<? extends Element> classes = denv.getSpecifiedElements();
     if (includeClassDoc && !classes.isEmpty()) {
@@ -855,7 +859,7 @@ public class OptionsDoclet implements Doclet {
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToJavadoc(int padding, int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
     for (String line : optionsToHtml(refillWidth - padding - 2).lines().toList()) {
       StringBuilder bb = new StringBuilder();
@@ -884,7 +888,7 @@ public class OptionsDoclet implements Doclet {
    */
   private String optionListToHtml(
       List<Options.OptionInfo> optList, int padding, int firstLinePadding, int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(" ", padding);
     for (Options.OptionInfo oi : optList) {
       if (oi.unpublicized) {
@@ -914,6 +918,7 @@ public class OptionsDoclet implements Doclet {
    * @return a string in which no more than {@code refillWidth} characters appear between any two
    *     end-of-line character sequences
    */
+  @SuppressWarnings("PMD.AvoidReassigningParameters")
   private String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
@@ -921,11 +926,11 @@ public class OptionsDoclet implements Doclet {
 
     // suffix is text *not* to refill.
     String suffix = null;
-    int ulPos = in.indexOf(lineSep + "<ul>" + lineSep);
+    int ulPos = in.indexOf(LINE_SEPARATOR + "<ul>" + LINE_SEPARATOR);
     if (ulPos != -1) {
       @SuppressWarnings(
           "index:argument") // https://github.com/panacekcz/checker-framework/issues/23
-      String suffixTemp = in.substring(ulPos + lineSep.length());
+      String suffixTemp = in.substring(ulPos + LINE_SEPARATOR.length());
       suffix = suffixTemp;
       in = in.substring(0, ulPos);
     }
@@ -939,7 +944,7 @@ public class OptionsDoclet implements Doclet {
     }
     String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
     String paddingStr = StringUtils.repeat(" ", padding);
-    StringJoiner multiLine = new StringJoiner(lineSep);
+    StringJoiner multiLine = new StringJoiner(LINE_SEPARATOR);
     while (oneLine.length() > refillWidth) {
       int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
       if (breakLoc == -1) {
@@ -1002,7 +1007,7 @@ public class OptionsDoclet implements Doclet {
       }
     }
     if (oi.baseType.isEnum()) {
-      b.append(lineSep).append("<ul>").append(lineSep);
+      b.append(LINE_SEPARATOR).append("<ul>").append(LINE_SEPARATOR);
       assert oi.enumJdoc != null
           : "@AssumeAssertion(nullness): dependent: non-null if oi.baseType is an enum";
       for (Map.Entry<String, String> entry : oi.enumJdoc.entrySet()) {
@@ -1011,9 +1016,9 @@ public class OptionsDoclet implements Doclet {
           b.append(' ').append(entry.getValue());
         }
         // b.append("</li>");
-        b.append(lineSep);
+        b.append(LINE_SEPARATOR);
       }
-      b.append("</ul>").append(lineSep);
+      b.append("</ul>").append(LINE_SEPARATOR);
     }
     return b.toString();
   }
@@ -1040,10 +1045,13 @@ public class OptionsDoclet implements Doclet {
   }
 
   /** Converts a DocTree to an HTML string. */
-  static class DocCommentToHtmlVisitor extends SimpleDocTreeVisitor<Void, StringBuilder> {
+  /*package*/ static class DocCommentToHtmlVisitor
+      extends SimpleDocTreeVisitor<Void, StringBuilder> {
 
     /** Create a new DocCommentToHtmlVisitor. */
-    public DocCommentToHtmlVisitor() {}
+    public DocCommentToHtmlVisitor() {
+      super();
+    }
 
     @Override
     protected Void defaultAction(DocTree node, StringBuilder sb) {
@@ -1059,7 +1067,7 @@ public class OptionsDoclet implements Doclet {
      * @param list a list of DocTrees
      * @param sb where to produce output
      */
-    void visitList(List<? extends DocTree> list, StringBuilder sb) {
+    /*package*/ void visitList(List<? extends DocTree> list, StringBuilder sb) {
       for (DocTree dt : list) {
         visit(dt, sb);
       }

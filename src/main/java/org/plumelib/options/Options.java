@@ -306,6 +306,7 @@ public class Options {
    * nowrap;">{@code --my-option="foo" --my-option="bar"}</span>. Both of them have the effect of
    * adding two elements, "foo" and "bar", to the list {@code myOption} (or {@code my_option}).
    */
+  @SuppressWarnings("PMD.MutableStaticState")
   public static boolean spaceSeparatedLists = false;
 
   /**
@@ -325,9 +326,6 @@ public class Options {
   public boolean useDashes = true;
 
   // Private fields
-
-  /** First specified class. Void stands for "not yet initialized". */
-  private Class<?> mainClass = Void.TYPE;
 
   /** List of all of the defined options. */
   @SuppressWarnings("PMD.AvoidFieldNameMatchingTypeName")
@@ -367,10 +365,10 @@ public class Options {
 
   /** All of the argument options as a single string. Used for debugging. */
   @SuppressWarnings("PMD.AvoidStringBufferField")
-  private StringBuilder optionsString = new StringBuilder();
+  private final StringBuilder optionsString = new StringBuilder();
 
   /** The system-dependent line separator. */
-  private static final String lineSeparator = System.lineSeparator();
+  private static final String LINE_SEPARATOR = System.lineSeparator();
 
   /**
    * The primitive type wrappers. Each is converted by {@link #getScalarArg}, exactly as the
@@ -389,89 +387,89 @@ public class Options {
           Double.class);
 
   /** Information about an option. */
-  class OptionInfo {
+  /*package*/ class OptionInfo {
 
     /** What variable the option sets. */
-    Field field;
+    /*package*/ Field field;
 
     //    /** Option annotation on the field. */
     //    Option option;
 
     /** Object containing the field. Null if the field is static. */
-    @UnknownInitialization @Nullable Object obj;
+    /*package*/ @UnknownInitialization @Nullable Object obj;
 
     /** Short (one-character) argument name. */
-    @Nullable String shortName;
+    /*package*/ @Nullable String shortName;
 
     /**
      * Long argument name. Uses '-' or '_' to separate words, depending on the value of {@link
      * #useDashes}.
      */
-    String longName;
+    /*package*/ String longName;
 
     /** Aliases for this option. */
-    String[] aliases;
+    /*package*/ String[] aliases;
 
     /** Argument description: the first line. */
-    String description;
+    /*package*/ String description;
 
     /** Full Javadoc description. */
-    @Nullable String jdoc;
+    /*package*/ @Nullable String jdoc;
 
     /**
      * Maps names of enum constants to their corresponding Javadoc. This is used by OptionsDoclet to
      * generate documentation for enum-type options. Null if the baseType is not an Enum.
      */
-    @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
+    /*package*/ @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
 
     /**
      * Name of the argument type. Defaults to the type of the field, but user can override this in
      * the option string.
      */
-    String typeName;
+    /*package*/ String typeName;
 
     /** Class type of this field. If the field is a list, the basetype of the list. */
-    Class<?> baseType;
+    /*package*/ Class<?> baseType;
 
     /** Default value of the option as a string. */
-    @Nullable String defaultStr = null;
+    /*package*/ @Nullable String defaultStr = null;
 
     /**
      * If true, the default value string for this option will be excluded from OptionsDoclet
      * documentation.
      */
-    boolean noDocDefault;
+    /*package*/ boolean noDocDefault;
 
     /**
      * If the option is a list, this references that list. This value is side-effected rather than
      * the field being set.
      */
-    @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
+    /*package*/ @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
 
     /**
      * If true, the {@link #list} field is set to the default value. If false, it contains
      * command-line arguments.
      */
-    boolean listIsDefault = true;
+    /*package*/ boolean listIsDefault = true;
 
     /** Constructor that takes one String for the type. */
-    @Nullable Constructor<?> constructor = null;
+    /*package*/ @Nullable Constructor<?> constructor = null;
 
     /**
      * Factory that takes a string (some classes don't have a string constructor) and always returns
      * non-null.
      */
-    @Nullable Method factory = null;
+    /*package*/ @Nullable Method factory = null;
 
     /** The second argument to the factory; non-null if needed. */
-    @Nullable Object factoryArg2 = null;
+    /*package*/ @Nullable Object factoryArg2 = null;
 
     /**
      * If true, this OptionInfo is not output when printing documentation.
      *
      * @see #printUsage()
      */
-    boolean unpublicized;
+    /*package*/ boolean unpublicized;
 
     /**
      * Create a new OptionInfo. The short name, type name, and description are taken from the option
@@ -483,7 +481,7 @@ public class Options {
      * @param obj the object whose field will be set; if obj is null, the field must be static
      * @param unpublicized true if the option is unpublicized
      */
-    OptionInfo(
+    /*package*/ OptionInfo(
         Field field,
         Option option,
         @UnknownInitialization @Nullable Object obj,
@@ -619,16 +617,16 @@ public class Options {
      * @return a synopsis of how the option can be provided on the command line
      */
     public String synopsis() {
-      String prefix = useSingleDash ? "-" : "--";
-      String name = prefix + longName;
+      StringBuilder result = new StringBuilder();
       if (shortName != null) {
-        name = String.format("-%s %s", shortName, name);
+        result.append('-').append(shortName).append(' ');
       }
-      name += String.format("=<%s>", typeName);
+      result.append(useSingleDash ? "-" : "--").append(longName);
+      result.append("=<").append(typeName).append('>');
       if (list != null) {
-        name += " [+]";
+        result.append(" [+]");
       }
-      return name;
+      return result.toString();
     }
 
     /**
@@ -658,20 +656,20 @@ public class Options {
   }
 
   /** Information about an option group. */
-  static class OptionGroupInfo {
+  /*package*/ static class OptionGroupInfo {
 
     /** The name of this option group. */
-    String name;
+    /*package*/ String name;
 
     /**
      * If true, this group of options will not be printed in usage output by default. However, the
      * usage information for this option group can be printed by specifying the group explicitly in
      * the call to {@link #printUsage}.
      */
-    boolean unpublicized;
+    /*package*/ boolean unpublicized;
 
     /** List of options that belong to this group. */
-    @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
+    /*package*/ @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
 
     /**
      * Create a new option group.
@@ -679,7 +677,7 @@ public class Options {
      * @param name the name of this option group
      * @param unpublicized if true, this option group is unpublicized
      */
-    OptionGroupInfo(String name, boolean unpublicized) {
+    /*package*/ OptionGroupInfo(String name, boolean unpublicized) {
       optionList = new ArrayList<>();
       this.name = name;
       this.unpublicized = unpublicized;
@@ -690,7 +688,7 @@ public class Options {
      *
      * @param optionGroup the option group to copy
      */
-    OptionGroupInfo(OptionGroup optionGroup) {
+    /*package*/ OptionGroupInfo(OptionGroup optionGroup) {
       optionList = new ArrayList<>();
       this.name = optionGroup.value();
       this.unpublicized = optionGroup.unpublicized();
@@ -702,7 +700,7 @@ public class Options {
      *
      * @return true if this group of options contains at least one publicized option
      */
-    boolean anyPublicized() {
+    /*package*/ boolean anyPublicized() {
       for (OptionInfo oi : optionList) {
         if (!oi.unpublicized) {
           return true;
@@ -743,8 +741,8 @@ public class Options {
 
     this.hasGroups = false;
 
-    // true once the first @Option annotation is observed, false until then.
-    boolean seenFirstOpt = false;
+    // The first @Option-annotated field, or null if none has been observed yet.
+    Field firstOptionField = null;
 
     // Loop through each specified object or class
     for (Object obj : args) {
@@ -757,9 +755,6 @@ public class Options {
         "nullness" // if isClass is true, obj is a non-null initialized Class
       })
       @Initialized @NonNull Class<?> clazz = (isClass ? (@Initialized @NonNull Class<?>) obj : obj.getClass());
-      if (mainClass == Void.TYPE) {
-        mainClass = clazz;
-      }
       Field[] fields = clazz.getDeclaredFields();
 
       for (Field f : fields) {
@@ -808,8 +803,8 @@ public class Options {
         // The @OptionGroup annotation on this field, or null
         OptionGroup optionGroup = safeGetAnnotation(f, OptionGroup.class);
 
-        if (!seenFirstOpt) {
-          seenFirstOpt = true;
+        if (firstOptionField == null) {
+          firstOptionField = f;
           // This is the first @Option annotation encountered so we can decide
           // now if the user intends to use option groups.
           if (optionGroup != null) {
@@ -827,9 +822,11 @@ public class Options {
 
             // NOTE: changing this error string requires changes to TestOptions
             throw new Error(
-                "missing @OptionGroup annotation on the first "
-                    + "@Option-annotated field of class "
-                    + mainClass);
+                "missing @OptionGroup annotation on the first @Option-annotated field "
+                    + firstOptionField
+                    + " (field "
+                    + f
+                    + " has an @OptionGroup annotation)");
           } else {
             continue;
           }
@@ -894,7 +891,7 @@ public class Options {
    * @param fieldName the name of the field
    * @return the (long) name of the option
    */
-  /* package-protected */ static String fieldNameToOptionName(String fieldName) {
+  /*package*/ static String fieldNameToOptionName(String fieldName) {
     String optionName = fieldName;
     if (optionName.indexOf('_') == -1
         && !optionName.equals(optionName.toLowerCase(Locale.getDefault()))) {
@@ -1000,6 +997,7 @@ public class Options {
    * @return a string array analogous to the argument to {@code main}
    * @throws ArgException if the command line contains an unclosed quote
    */
+  @SuppressWarnings("PMD.AvoidReassigningLoopVariables")
   public static String[] tokenize(String args) throws ArgException {
 
     // Split the args string on whitespace boundaries accounting for quoted
@@ -1035,8 +1033,7 @@ public class Options {
       argList.add(arg.toString());
     }
 
-    String[] argsArray = argList.toArray(new String[0]);
-    return argsArray;
+    return argList.toArray(new String[0]);
   }
 
   /**
@@ -1077,6 +1074,7 @@ public class Options {
    * @return all non-option arguments
    * @throws ArgException if the command line contains an unknown or misused option
    */
+  @SuppressWarnings("PMD.AvoidReassigningLoopVariables")
   public String[] parse(String[] args) throws ArgException {
 
     List<String> nonOptions = new ArrayList<>();
@@ -1165,8 +1163,7 @@ public class Options {
         ii++;
       }
     }
-    String[] result = nonOptions.toArray(new String[0]);
-    return result;
+    return nonOptions.toArray(new String[0]);
   }
 
   /**
@@ -1234,24 +1231,17 @@ public class Options {
   }
 
   /**
-   * True if some documented option accepts a list as a parameter. Used and set by {@code usage()}
-   * methods and their callees.
-   */
-  private boolean hasListOption = false;
-
-  /**
    * Prints usage information to the given PrintStream. Uses the usage synopsis passed into the
    * constructor, if any.
    *
    * @param ps where to print usage information
    */
   public void printUsage(PrintStream ps) {
-    hasListOption = false;
     if (usageSynopsis != null) {
       ps.printf("Usage: %s%n", usageSynopsis);
     }
     ps.println(usage());
-    if (hasListOption) {
+    if (usageHasListOption()) {
       ps.println();
       ps.println(LIST_HELP);
     }
@@ -1294,6 +1284,35 @@ public class Options {
       return formatOptions(options, maxOptionLength(options, showUnpublicized), showUnpublicized);
     }
 
+    List<OptionGroupInfo> groups = selectGroups(showUnpublicized, groupNames);
+
+    int maxLength = 0;
+    for (OptionGroupInfo gi : groups) {
+      maxLength = Math.max(maxLength, maxOptionLength(gi.optionList, showUnpublicized));
+    }
+
+    StringJoiner buf = new StringJoiner(LINE_SEPARATOR);
+    for (OptionGroupInfo gi : groups) {
+      buf.add(String.format("%n%s:", gi.name));
+      buf.add(formatOptions(gi.optionList, maxLength, showUnpublicized));
+    }
+
+    return buf.toString();
+  }
+
+  /**
+   * Returns the option groups that {@link #usage(boolean, String...)} documents. Requires that this
+   * instance has option groups.
+   *
+   * @param showUnpublicized if true, treat all unpublicized options and option groups as publicized
+   * @param groupNames a list of names of option groups to return. If empty, returns all option
+   *     groups that are not unpublicized.
+   * @return the option groups that {@link #usage(boolean, String...)} documents
+   * @throws IllegalArgumentException if some element of {@code groupNames} is not the name of an
+   *     option group, or names a group that contains no publicized options and {@code
+   *     showUnpublicized} is false
+   */
+  private List<OptionGroupInfo> selectGroups(boolean showUnpublicized, String... groupNames) {
     List<OptionGroupInfo> groups = new ArrayList<>();
     if (groupNames.length > 0) {
       for (String groupName : groupNames) {
@@ -1316,33 +1335,53 @@ public class Options {
         groups.add(gi);
       }
     }
-
-    int maxLength = 0;
-    for (OptionGroupInfo gi : groups) {
-      maxLength = Math.max(maxLength, maxOptionLength(gi.optionList, showUnpublicized));
-    }
-
-    StringJoiner buf = new StringJoiner(lineSeparator);
-    for (OptionGroupInfo gi : groups) {
-      buf.add(String.format("%n%s:", gi.name));
-      buf.add(formatOptions(gi.optionList, maxLength, showUnpublicized));
-    }
-
-    return buf.toString();
+    return groups;
   }
 
   /**
-   * Format a list of options for use in generating usage messages. Also sets {@link #hasListOption}
-   * if any option has list type.
+   * Returns true if the usage message that {@link #usage(String...)} returns when given no group
+   * names documents some option that accepts a list as a parameter.
    *
-   * @param optList the options to format
-   * @param maxLength the maximum number of characters in the output
-   * @param showUnpublicized if true, include unpublicized options in the output
-   * @return the formatted options
+   * @return true if {@code usage()} documents some option that accepts a list
    */
-  @SuppressWarnings("PMD.UnusedAssignment") // false positive, `hasListOption` is read elsewhere
+  private boolean usageHasListOption() {
+    if (!hasGroups) {
+      return hasPublicizedListOption(options);
+    }
+    for (OptionGroupInfo gi : selectGroups(false)) {
+      if (hasPublicizedListOption(gi.optionList)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns true if some element of {@code optList} is publicized and accepts a list as a
+   * parameter.
+   *
+   * @param optList a list of options
+   * @return true if some element of {@code optList} is publicized and accepts a list
+   */
+  private static boolean hasPublicizedListOption(List<OptionInfo> optList) {
+    for (OptionInfo oi : optList) {
+      if (!oi.unpublicized && oi.list != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns the usage-message lines for the elements of {@code optList}, one line per option.
+   *
+   * @param optList a list of options
+   * @param maxLength the width to which to pad each option's synopsis
+   * @param showUnpublicized if true, include unpublicized options in the output
+   * @return the usage-message lines for the elements of {@code optList}
+   */
   private String formatOptions(List<OptionInfo> optList, int maxLength, boolean showUnpublicized) {
-    StringJoiner buf = new StringJoiner(lineSeparator);
+    StringJoiner buf = new StringJoiner(LINE_SEPARATOR);
     for (OptionInfo oi : optList) {
       if (oi.unpublicized && !showUnpublicized) {
         continue;
@@ -1356,10 +1395,6 @@ public class Options {
       String use =
           String.format("  %-" + maxLength + "s - %s%s", oi.synopsis(), oi.description, defaultStr);
       buf.add(use);
-
-      if (oi.list != null) {
-        hasListOption = true;
-      }
     }
     return buf.toString();
   }
@@ -1395,7 +1430,7 @@ public class Options {
    * @return true if option groups are being used
    */
   @Pure
-  boolean hasGroups() {
+  /*package*/ boolean hasGroups() {
     return hasGroups;
   }
 
@@ -1405,7 +1440,7 @@ public class Options {
    * @return true if single dashes are being used
    */
   @Pure
-  boolean getUseSingleDash() {
+  /*package*/ boolean getUseSingleDash() {
     return useSingleDash;
   }
 
@@ -1414,7 +1449,7 @@ public class Options {
    *
    * @return all the defined options
    */
-  List<OptionInfo> getOptions() {
+  /*package*/ List<OptionInfo> getOptions() {
     return options;
   }
 
@@ -1423,7 +1458,7 @@ public class Options {
    *
    * @return all the option groups
    */
-  Collection<OptionGroupInfo> getOptionGroups() {
+  /*package*/ Collection<OptionGroupInfo> getOptionGroups() {
     return groupNameToOptionGroup.values();
   }
 
@@ -1439,7 +1474,8 @@ public class Options {
    */
   @SuppressWarnings({
     "nullness:argument", // object can be null if field is static
-    "interning:argument" // interning is not relevant to the call
+    "interning:argument", // interning is not relevant to the call
+    "PMD.AvoidReassigningParameters",
   })
   private void setArg(
       OptionInfo oi, String argName, @Nullable String argValue, boolean valueIsSeparateToken)
@@ -1517,6 +1553,7 @@ public class Options {
    * @return a value of the given type, whose printed representation is {@code argValue}
    * @throws ArgException if {@code argValue} is not parsable as {@code type}
    */
+  @SuppressWarnings("PMD.PreserveStackTrace") // the stack trace is irrelevant, for a user error
   private static Object getScalarArg(Class<?> type, String argName, String argValue)
       throws ArgException {
     if (type == Boolean.TYPE || type == Boolean.class) {
@@ -1587,7 +1624,10 @@ public class Options {
    * @return a value, whose printed representation is {@code argValue}
    * @throws ArgException if the user supplied an incorrect string (contained in {@code argValue})
    */
-  @SuppressWarnings("nullness") // static method, so null first arg is OK: oi.factory
+  @SuppressWarnings({
+    "nullness", // static method, so null first arg is OK: oi.factory
+    "PMD.PreserveStackTrace", // stack trace is irrelevant for user errors
+  })
   private @NonNull Object getRefArg(OptionInfo oi, String argName, String argValue)
       throws ArgException {
 
@@ -1720,7 +1760,7 @@ public class Options {
    * @return the current setting of each included option, one per line
    */
   public String settings(boolean showUnpublicized) {
-    StringJoiner out = new StringJoiner(lineSeparator);
+    StringJoiner out = new StringJoiner(LINE_SEPARATOR);
 
     // Determine the length of the longest name
     int maxLength = maxOptionLength(options, showUnpublicized);
@@ -1752,7 +1792,7 @@ public class Options {
   })
   @SideEffectFree
   public String toString(@GuardSatisfied Options this) {
-    StringJoiner out = new StringJoiner(lineSeparator);
+    StringJoiner out = new StringJoiner(LINE_SEPARATOR);
 
     for (OptionInfo oi : options) {
       out.add(oi.toString());
@@ -1767,7 +1807,7 @@ public class Options {
    */
   public static class ArgException extends Exception {
     /** Unique identifier for serialization. If you add or remove fields, change this number. */
-    static final long serialVersionUID = 20051223L;
+    private static final long serialVersionUID = 20051223L;
 
     /**
      * Create an ArgException with the specified detail message.
@@ -1854,7 +1894,7 @@ public class Options {
    */
   private static <K extends Comparable<? super K>, V> Collection<@KeyFor("#1") K> sortedKeySet(
       Map<K, V> m) {
-    ArrayList<@KeyFor("#1") K> theKeys = new ArrayList<>(m.keySet());
+    List<@KeyFor("#1") K> theKeys = new ArrayList<>(m.keySet());
     Collections.sort(theKeys);
     return theKeys;
   }
