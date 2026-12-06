@@ -28,7 +28,9 @@
     <!-- 2. Code Style: Enforces specific coding styles and conventions -->
     <rule ref="category/java/codestyle.xml">
       <exclude name="ConfusingTernary"/> <!-- Prevents most logical and clear ordering. -->
+      <exclude name="FieldDeclarationsShouldBeAtStartOfClass"/>
       <exclude name="LocalVariableCouldBeFinal"/> <!-- too much clutter -->
+      <exclude name="LocalVariableDeclarationShouldBeAtStartOfBlock"/>
       <exclude name="LongVariable"/>
       <exclude name="MethodArgumentCouldBeFinal"/>
       <exclude name="OnlyOneReturn"/>
