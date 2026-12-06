@@ -365,7 +365,7 @@ public class Options {
 
   /** All of the argument options as a single string. Used for debugging. */
   @SuppressWarnings("PMD.AvoidStringBufferField")
-  private StringBuilder optionsString = new StringBuilder();
+  private final StringBuilder optionsString = new StringBuilder();
 
   /** The system-dependent line separator. */
   private static final String LINE_SEPARATOR = System.lineSeparator();
@@ -997,6 +997,7 @@ public class Options {
    * @return a string array analogous to the argument to {@code main}
    * @throws ArgException if the command line contains an unclosed quote
    */
+  @SuppressWarnings("PMD.AvoidReassigningLoopVariables")
   public static String[] tokenize(String args) throws ArgException {
 
     // Split the args string on whitespace boundaries accounting for quoted
@@ -1032,8 +1033,7 @@ public class Options {
       argList.add(arg.toString());
     }
 
-    String[] argsArray = argList.toArray(new String[0]);
-    return argsArray;
+    return argList.toArray(new String[0]);
   }
 
   /**
@@ -1074,6 +1074,7 @@ public class Options {
    * @return all non-option arguments
    * @throws ArgException if the command line contains an unknown or misused option
    */
+  @SuppressWarnings("PMD.AvoidReassigningLoopVariables")
   public String[] parse(String[] args) throws ArgException {
 
     List<String> nonOptions = new ArrayList<>();
@@ -1162,8 +1163,7 @@ public class Options {
         ii++;
       }
     }
-    String[] result = nonOptions.toArray(new String[0]);
-    return result;
+    return nonOptions.toArray(new String[0]);
   }
 
   /**
@@ -1474,7 +1474,8 @@ public class Options {
    */
   @SuppressWarnings({
     "nullness:argument", // object can be null if field is static
-    "interning:argument" // interning is not relevant to the call
+    "interning:argument", // interning is not relevant to the call
+    "PMD.AvoidReassigningParameters",
   })
   private void setArg(
       OptionInfo oi, String argName, @Nullable String argValue, boolean valueIsSeparateToken)
@@ -1623,7 +1624,10 @@ public class Options {
    * @return a value, whose printed representation is {@code argValue}
    * @throws ArgException if the user supplied an incorrect string (contained in {@code argValue})
    */
-  @SuppressWarnings("nullness") // static method, so null first arg is OK: oi.factory
+  @SuppressWarnings({
+    "nullness", // static method, so null first arg is OK: oi.factory
+    "PMD.PreserveStackTrace", // stack trace is irrelevant for user errors
+  })
   private @NonNull Object getRefArg(OptionInfo oi, String argName, String argValue)
       throws ArgException {
 
@@ -1890,7 +1894,7 @@ public class Options {
    */
   private static <K extends Comparable<? super K>, V> Collection<@KeyFor("#1") K> sortedKeySet(
       Map<K, V> m) {
-    ArrayList<@KeyFor("#1") K> theKeys = new ArrayList<>(m.keySet());
+    List<@KeyFor("#1") K> theKeys = new ArrayList<>(m.keySet());
     Collections.sort(theKeys);
     return theKeys;
   }

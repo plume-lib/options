@@ -266,6 +266,7 @@ public class OptionsDoclet implements Doclet {
   }
 
   @Override
+  @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
   public boolean run(DocletEnvironment denv) {
     this.denv = denv;
     postprocessOptions();
@@ -917,6 +918,7 @@ public class OptionsDoclet implements Doclet {
    * @return a string in which no more than {@code refillWidth} characters appear between any two
    *     end-of-line character sequences
    */
+  @SuppressWarnings("PMD.AvoidReassigningParameters")
   private String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
