@@ -354,22 +354,22 @@ public class OptionsDoclet implements Doclet {
    */
   /*package*/ abstract static class DocletOption implements Doclet.Option {
     /** The number of arguments this option will consume. */
-    private int argumentCount;
+    private final int argumentCount;
 
     /** The user-friendly description of the option. */
-    private String description;
+    private final String description;
 
     /**
      * The list of names and aliases that may be used to identify the option. Each starts with "-"
      * or "--".
      */
-    private List<String> names;
+    private final List<String> names;
 
     /**
      * A user-friendly string description of the option's parameters, or the empty string if this
      * option has no parameters.
      */
-    private String parameters;
+    private final String parameters;
 
     /**
      * Creates a new DocletOption.
