@@ -352,7 +352,7 @@ public class OptionsDoclet implements Doclet {
    *
    * <p>Is abstract because it does not provide an implementation of the {@code process} method.
    */
-  abstract static class DocletOption implements Doclet.Option {
+  /* package */ abstract static class DocletOption implements Doclet.Option {
     /** The number of arguments this option will consume. */
     private int argumentCount;
 
@@ -380,7 +380,8 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    DocletOption(String name, String parameters, int argumentCount, String description) {
+    /* package */ DocletOption(
+        String name, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
       this.names = List.of(name);
@@ -397,7 +398,7 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    DocletOption(
+    /* package */ DocletOption(
         String name, String alias, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
@@ -1040,10 +1041,13 @@ public class OptionsDoclet implements Doclet {
   }
 
   /** Converts a DocTree to an HTML string. */
-  static class DocCommentToHtmlVisitor extends SimpleDocTreeVisitor<Void, StringBuilder> {
+  /* package */ static class DocCommentToHtmlVisitor
+      extends SimpleDocTreeVisitor<Void, StringBuilder> {
 
     /** Create a new DocCommentToHtmlVisitor. */
-    public DocCommentToHtmlVisitor() {}
+    public DocCommentToHtmlVisitor() {
+      super();
+    }
 
     @Override
     protected Void defaultAction(DocTree node, StringBuilder sb) {
@@ -1059,7 +1063,7 @@ public class OptionsDoclet implements Doclet {
      * @param list a list of DocTrees
      * @param sb where to produce output
      */
-    void visitList(List<? extends DocTree> list, StringBuilder sb) {
+    /* package */ void visitList(List<? extends DocTree> list, StringBuilder sb) {
       for (DocTree dt : list) {
         visit(dt, sb);
       }

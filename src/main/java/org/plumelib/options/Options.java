@@ -306,6 +306,7 @@ public class Options {
    * nowrap;">{@code --my-option="foo" --my-option="bar"}</span>. Both of them have the effect of
    * adding two elements, "foo" and "bar", to the list {@code myOption} (or {@code my_option}).
    */
+  @SuppressWarnings("PMD.MutableStaticState")
   public static boolean spaceSeparatedLists = false;
 
   /**
@@ -389,89 +390,89 @@ public class Options {
           Double.class);
 
   /** Information about an option. */
-  class OptionInfo {
+  /* package */ class OptionInfo {
 
     /** What variable the option sets. */
-    Field field;
+    /* package */ Field field;
 
     //    /** Option annotation on the field. */
     //    Option option;
 
     /** Object containing the field. Null if the field is static. */
-    @UnknownInitialization @Nullable Object obj;
+    /* package */ @UnknownInitialization @Nullable Object obj;
 
     /** Short (one-character) argument name. */
-    @Nullable String shortName;
+    /* package */ @Nullable String shortName;
 
     /**
      * Long argument name. Uses '-' or '_' to separate words, depending on the value of {@link
      * #useDashes}.
      */
-    String longName;
+    /* package */ String longName;
 
     /** Aliases for this option. */
-    String[] aliases;
+    /* package */ String[] aliases;
 
     /** Argument description: the first line. */
-    String description;
+    /* package */ String description;
 
     /** Full Javadoc description. */
-    @Nullable String jdoc;
+    /* package */ @Nullable String jdoc;
 
     /**
      * Maps names of enum constants to their corresponding Javadoc. This is used by OptionsDoclet to
      * generate documentation for enum-type options. Null if the baseType is not an Enum.
      */
-    @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
+    /* package */ @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
 
     /**
      * Name of the argument type. Defaults to the type of the field, but user can override this in
      * the option string.
      */
-    String typeName;
+    /* package */ String typeName;
 
     /** Class type of this field. If the field is a list, the basetype of the list. */
-    Class<?> baseType;
+    /* package */ Class<?> baseType;
 
     /** Default value of the option as a string. */
-    @Nullable String defaultStr = null;
+    /* package */ @Nullable String defaultStr = null;
 
     /**
      * If true, the default value string for this option will be excluded from OptionsDoclet
      * documentation.
      */
-    boolean noDocDefault;
+    /* package */ boolean noDocDefault;
 
     /**
      * If the option is a list, this references that list. This value is side-effected rather than
      * the field being set.
      */
-    @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
+    /* package */ @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
 
     /**
      * If true, the {@link #list} field is set to the default value. If false, it contains
      * command-line arguments.
      */
-    boolean listIsDefault = true;
+    /* package */ boolean listIsDefault = true;
 
     /** Constructor that takes one String for the type. */
-    @Nullable Constructor<?> constructor = null;
+    /* package */ @Nullable Constructor<?> constructor = null;
 
     /**
      * Factory that takes a string (some classes don't have a string constructor) and always returns
      * non-null.
      */
-    @Nullable Method factory = null;
+    /* package */ @Nullable Method factory = null;
 
     /** The second argument to the factory; non-null if needed. */
-    @Nullable Object factoryArg2 = null;
+    /* package */ @Nullable Object factoryArg2 = null;
 
     /**
      * If true, this OptionInfo is not output when printing documentation.
      *
      * @see #printUsage()
      */
-    boolean unpublicized;
+    /* package */ boolean unpublicized;
 
     /**
      * Create a new OptionInfo. The short name, type name, and description are taken from the option
@@ -483,7 +484,7 @@ public class Options {
      * @param obj the object whose field will be set; if obj is null, the field must be static
      * @param unpublicized true if the option is unpublicized
      */
-    OptionInfo(
+    /* package */ OptionInfo(
         Field field,
         Option option,
         @UnknownInitialization @Nullable Object obj,
@@ -658,20 +659,20 @@ public class Options {
   }
 
   /** Information about an option group. */
-  static class OptionGroupInfo {
+  /* package */ static class OptionGroupInfo {
 
     /** The name of this option group. */
-    String name;
+    /* package */ String name;
 
     /**
      * If true, this group of options will not be printed in usage output by default. However, the
      * usage information for this option group can be printed by specifying the group explicitly in
      * the call to {@link #printUsage}.
      */
-    boolean unpublicized;
+    /* package */ boolean unpublicized;
 
     /** List of options that belong to this group. */
-    @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
+    /* package */ @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
 
     /**
      * Create a new option group.
@@ -679,7 +680,7 @@ public class Options {
      * @param name the name of this option group
      * @param unpublicized if true, this option group is unpublicized
      */
-    OptionGroupInfo(String name, boolean unpublicized) {
+    /* package */ OptionGroupInfo(String name, boolean unpublicized) {
       optionList = new ArrayList<>();
       this.name = name;
       this.unpublicized = unpublicized;
@@ -690,7 +691,7 @@ public class Options {
      *
      * @param optionGroup the option group to copy
      */
-    OptionGroupInfo(OptionGroup optionGroup) {
+    /* package */ OptionGroupInfo(OptionGroup optionGroup) {
       optionList = new ArrayList<>();
       this.name = optionGroup.value();
       this.unpublicized = optionGroup.unpublicized();
@@ -702,7 +703,7 @@ public class Options {
      *
      * @return true if this group of options contains at least one publicized option
      */
-    boolean anyPublicized() {
+    /* package */ boolean anyPublicized() {
       for (OptionInfo oi : optionList) {
         if (!oi.unpublicized) {
           return true;
@@ -894,7 +895,7 @@ public class Options {
    * @param fieldName the name of the field
    * @return the (long) name of the option
    */
-  /* package-protected */ static String fieldNameToOptionName(String fieldName) {
+  /* package */ static String fieldNameToOptionName(String fieldName) {
     String optionName = fieldName;
     if (optionName.indexOf('_') == -1
         && !optionName.equals(optionName.toLowerCase(Locale.getDefault()))) {
@@ -1395,7 +1396,7 @@ public class Options {
    * @return true if option groups are being used
    */
   @Pure
-  boolean hasGroups() {
+  /* package */ boolean hasGroups() {
     return hasGroups;
   }
 
@@ -1405,7 +1406,7 @@ public class Options {
    * @return true if single dashes are being used
    */
   @Pure
-  boolean getUseSingleDash() {
+  /* package */ boolean getUseSingleDash() {
     return useSingleDash;
   }
 
@@ -1414,7 +1415,7 @@ public class Options {
    *
    * @return all the defined options
    */
-  List<OptionInfo> getOptions() {
+  /* package */ List<OptionInfo> getOptions() {
     return options;
   }
 
@@ -1423,7 +1424,7 @@ public class Options {
    *
    * @return all the option groups
    */
-  Collection<OptionGroupInfo> getOptionGroups() {
+  /* package */ Collection<OptionGroupInfo> getOptionGroups() {
     return groupNameToOptionGroup.values();
   }
 
@@ -1767,7 +1768,7 @@ public class Options {
    */
   public static class ArgException extends Exception {
     /** Unique identifier for serialization. If you add or remove fields, change this number. */
-    static final long serialVersionUID = 20051223L;
+    private static final long serialVersionUID = 20051223L;
 
     /**
      * Create an ArgException with the specified detail message.
