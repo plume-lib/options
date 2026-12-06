@@ -352,7 +352,8 @@ public class OptionsDoclet implements Doclet {
    *
    * <p>Is abstract because it does not provide an implementation of the {@code process} method.
    */
-  /*package*/ abstract static class DocletOption implements Doclet.Option {
+  /*package*/ @SuppressWarnings("PMD.DataClass") // Doclet.Option requires the getters
+  abstract static class DocletOption implements Doclet.Option {
     /** The number of arguments this option will consume. */
     private final int argumentCount;
 
