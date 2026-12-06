@@ -281,8 +281,9 @@ public class OptionsDoclet implements Doclet {
       Class<?> clazz;
       try {
         @BinaryName String className = getBinaryName((TypeElement) doc);
-        // Note: Thread.currentThread().getContextClassLoader() lacks the needed classes.
-        clazz = Class.forName(className, true, OptionsDoclet.class.getClassLoader());
+        @SuppressWarnings("PMD.UseProperClassLoader") // context class loader lacks needed classes
+        ClassLoader loader = OptionsDoclet.class.getClassLoader();
+        clazz = Class.forName(className, true, loader);
       } catch (ClassNotFoundException e) {
         e.printStackTrace();
         for (URI uri : new ClassGraph().getClasspathURIs()) {
