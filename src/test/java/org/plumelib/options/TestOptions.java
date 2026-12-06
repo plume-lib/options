@@ -314,7 +314,7 @@ public class TestOptions {
         message1 != null
             && message1.contains(
                 "missing @OptionGroup annotation on the first @Option-annotated field"),
-        message1);
+        "unexpected message: " + message1);
 
     Error e2 =
         Assertions.assertThrows(
@@ -323,7 +323,7 @@ public class TestOptions {
     String message2 = e2.getMessage();
     Assertions.assertTrue(
         message2 != null && message2.contains("missing @OptionGroup annotation in field"),
-        message2);
+        "unexpected message: " + message2);
 
     Options options = new Options("test", TestOptionGroups2.class);
 
