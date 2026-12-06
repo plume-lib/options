@@ -327,9 +327,6 @@ public class Options {
 
   // Private fields
 
-  /** First specified class. Void stands for "not yet initialized". */
-  private Class<?> mainClass = Void.TYPE;
-
   /** List of all of the defined options. */
   @SuppressWarnings("PMD.AvoidFieldNameMatchingTypeName")
   private final @Modifiable List<OptionInfo> options = new ArrayList<>();
@@ -744,8 +741,8 @@ public class Options {
 
     this.hasGroups = false;
 
-    // true once the first @Option annotation is observed, false until then.
-    boolean seenFirstOpt = false;
+    // The first @Option-annotated field, or null if none has been observed yet.
+    Field firstOptionField = null;
 
     // Loop through each specified object or class
     for (Object obj : args) {
@@ -758,9 +755,6 @@ public class Options {
         "nullness" // if isClass is true, obj is a non-null initialized Class
       })
       @Initialized @NonNull Class<?> clazz = (isClass ? (@Initialized @NonNull Class<?>) obj : obj.getClass());
-      if (mainClass == Void.TYPE) {
-        mainClass = clazz;
-      }
       Field[] fields = clazz.getDeclaredFields();
 
       for (Field f : fields) {
@@ -809,8 +803,8 @@ public class Options {
         // The @OptionGroup annotation on this field, or null
         OptionGroup optionGroup = safeGetAnnotation(f, OptionGroup.class);
 
-        if (!seenFirstOpt) {
-          seenFirstOpt = true;
+        if (firstOptionField == null) {
+          firstOptionField = f;
           // This is the first @Option annotation encountered so we can decide
           // now if the user intends to use option groups.
           if (optionGroup != null) {
@@ -828,9 +822,11 @@ public class Options {
 
             // NOTE: changing this error string requires changes to TestOptions
             throw new Error(
-                "missing @OptionGroup annotation on the first "
-                    + "@Option-annotated field of class "
-                    + mainClass);
+                "missing @OptionGroup annotation on the first @Option-annotated field "
+                    + firstOptionField
+                    + " (field "
+                    + f
+                    + " has an @OptionGroup annotation)");
           } else {
             continue;
           }
@@ -1235,24 +1231,17 @@ public class Options {
   }
 
   /**
-   * True if some documented option accepts a list as a parameter. Used and set by {@code usage()}
-   * methods and their callees.
-   */
-  private boolean hasListOption = false;
-
-  /**
    * Prints usage information to the given PrintStream. Uses the usage synopsis passed into the
    * constructor, if any.
    *
    * @param ps where to print usage information
    */
   public void printUsage(PrintStream ps) {
-    hasListOption = false;
     if (usageSynopsis != null) {
       ps.printf("Usage: %s%n", usageSynopsis);
     }
     ps.println(usage());
-    if (hasListOption) {
+    if (usageHasListOption()) {
       ps.println();
       ps.println(LIST_HELP);
     }
@@ -1295,6 +1284,35 @@ public class Options {
       return formatOptions(options, maxOptionLength(options, showUnpublicized), showUnpublicized);
     }
 
+    List<OptionGroupInfo> groups = selectGroups(showUnpublicized, groupNames);
+
+    int maxLength = 0;
+    for (OptionGroupInfo gi : groups) {
+      maxLength = Math.max(maxLength, maxOptionLength(gi.optionList, showUnpublicized));
+    }
+
+    StringJoiner buf = new StringJoiner(lineSeparator);
+    for (OptionGroupInfo gi : groups) {
+      buf.add(String.format("%n%s:", gi.name));
+      buf.add(formatOptions(gi.optionList, maxLength, showUnpublicized));
+    }
+
+    return buf.toString();
+  }
+
+  /**
+   * Returns the option groups that {@link #usage(boolean, String...)} documents. Requires that this
+   * instance has option groups.
+   *
+   * @param showUnpublicized if true, treat all unpublicized options and option groups as publicized
+   * @param groupNames the names of the option groups to return. If empty, returns all option groups
+   *     that are not unpublicized.
+   * @return the option groups that {@link #usage(boolean, String...)} documents
+   * @throws IllegalArgumentException if some element of {@code groupNames} is not the name of an
+   *     option group, or names a group that contains no publicized options and {@code
+   *     showUnpublicized} is false
+   */
+  private List<OptionGroupInfo> selectGroups(boolean showUnpublicized, String... groupNames) {
     List<OptionGroupInfo> groups = new ArrayList<>();
     if (groupNames.length > 0) {
       for (String groupName : groupNames) {
@@ -1317,31 +1335,51 @@ public class Options {
         groups.add(gi);
       }
     }
-
-    int maxLength = 0;
-    for (OptionGroupInfo gi : groups) {
-      maxLength = Math.max(maxLength, maxOptionLength(gi.optionList, showUnpublicized));
-    }
-
-    StringJoiner buf = new StringJoiner(lineSeparator);
-    for (OptionGroupInfo gi : groups) {
-      buf.add(String.format("%n%s:", gi.name));
-      buf.add(formatOptions(gi.optionList, maxLength, showUnpublicized));
-    }
-
-    return buf.toString();
+    return groups;
   }
 
   /**
-   * Format a list of options for use in generating usage messages. Also sets {@link #hasListOption}
-   * if any option has list type.
+   * Returns true if the usage message that {@link #usage(String...)} returns when given no group
+   * names documents some option that accepts a list as a parameter.
+   *
+   * @return true if {@code usage()} documents some option that accepts a list
+   */
+  private boolean usageHasListOption() {
+    if (!hasGroups) {
+      return hasPublicizedListOption(options);
+    }
+    for (OptionGroupInfo gi : selectGroups(false)) {
+      if (hasPublicizedListOption(gi.optionList)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns true if some element of {@code optList} is publicized and accepts a list as a
+   * parameter.
+   *
+   * @param optList a list of options
+   * @return true if some element of {@code optList} is publicized and accepts a list
+   */
+  private static boolean hasPublicizedListOption(List<OptionInfo> optList) {
+    for (OptionInfo oi : optList) {
+      if (!oi.unpublicized && oi.list != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Format a list of options for use in generating usage messages.
    *
    * @param optList the options to format
    * @param maxLength the maximum number of characters in the output
    * @param showUnpublicized if true, include unpublicized options in the output
    * @return the formatted options
    */
-  @SuppressWarnings("PMD.UnusedAssignment") // false positive, `hasListOption` is read elsewhere
   private String formatOptions(List<OptionInfo> optList, int maxLength, boolean showUnpublicized) {
     StringJoiner buf = new StringJoiner(lineSeparator);
     for (OptionInfo oi : optList) {
@@ -1357,10 +1395,6 @@ public class Options {
       String use =
           String.format("  %-" + maxLength + "s - %s%s", oi.synopsis(), oi.description, defaultStr);
       buf.add(use);
-
-      if (oi.list != null) {
-        hasListOption = true;
-      }
     }
     return buf.toString();
   }
