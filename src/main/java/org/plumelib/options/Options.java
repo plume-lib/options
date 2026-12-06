@@ -387,89 +387,89 @@ public class Options {
           Double.class);
 
   /** Information about an option. */
-  /* package */ class OptionInfo {
+  /*package*/ class OptionInfo {
 
     /** What variable the option sets. */
-    /* package */ Field field;
+    /*package*/ Field field;
 
     //    /** Option annotation on the field. */
     //    Option option;
 
     /** Object containing the field. Null if the field is static. */
-    /* package */ @UnknownInitialization @Nullable Object obj;
+    /*package*/ @UnknownInitialization @Nullable Object obj;
 
     /** Short (one-character) argument name. */
-    /* package */ @Nullable String shortName;
+    /*package*/ @Nullable String shortName;
 
     /**
      * Long argument name. Uses '-' or '_' to separate words, depending on the value of {@link
      * #useDashes}.
      */
-    /* package */ String longName;
+    /*package*/ String longName;
 
     /** Aliases for this option. */
-    /* package */ String[] aliases;
+    /*package*/ String[] aliases;
 
     /** Argument description: the first line. */
-    /* package */ String description;
+    /*package*/ String description;
 
     /** Full Javadoc description. */
-    /* package */ @Nullable String jdoc;
+    /*package*/ @Nullable String jdoc;
 
     /**
      * Maps names of enum constants to their corresponding Javadoc. This is used by OptionsDoclet to
      * generate documentation for enum-type options. Null if the baseType is not an Enum.
      */
-    /* package */ @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
+    /*package*/ @Modifiable @MonotonicNonNull Map<String, String> enumJdoc;
 
     /**
      * Name of the argument type. Defaults to the type of the field, but user can override this in
      * the option string.
      */
-    /* package */ String typeName;
+    /*package*/ String typeName;
 
     /** Class type of this field. If the field is a list, the basetype of the list. */
-    /* package */ Class<?> baseType;
+    /*package*/ Class<?> baseType;
 
     /** Default value of the option as a string. */
-    /* package */ @Nullable String defaultStr = null;
+    /*package*/ @Nullable String defaultStr = null;
 
     /**
      * If true, the default value string for this option will be excluded from OptionsDoclet
      * documentation.
      */
-    /* package */ boolean noDocDefault;
+    /*package*/ boolean noDocDefault;
 
     /**
      * If the option is a list, this references that list. This value is side-effected rather than
      * the field being set.
      */
-    /* package */ @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
+    /*package*/ @Growable @Shrinkable @IteratorPolyMod @MonotonicNonNull List<Object> list = null;
 
     /**
      * If true, the {@link #list} field is set to the default value. If false, it contains
      * command-line arguments.
      */
-    /* package */ boolean listIsDefault = true;
+    /*package*/ boolean listIsDefault = true;
 
     /** Constructor that takes one String for the type. */
-    /* package */ @Nullable Constructor<?> constructor = null;
+    /*package*/ @Nullable Constructor<?> constructor = null;
 
     /**
      * Factory that takes a string (some classes don't have a string constructor) and always returns
      * non-null.
      */
-    /* package */ @Nullable Method factory = null;
+    /*package*/ @Nullable Method factory = null;
 
     /** The second argument to the factory; non-null if needed. */
-    /* package */ @Nullable Object factoryArg2 = null;
+    /*package*/ @Nullable Object factoryArg2 = null;
 
     /**
      * If true, this OptionInfo is not output when printing documentation.
      *
      * @see #printUsage()
      */
-    /* package */ boolean unpublicized;
+    /*package*/ boolean unpublicized;
 
     /**
      * Create a new OptionInfo. The short name, type name, and description are taken from the option
@@ -481,7 +481,7 @@ public class Options {
      * @param obj the object whose field will be set; if obj is null, the field must be static
      * @param unpublicized true if the option is unpublicized
      */
-    /* package */ OptionInfo(
+    /*package*/ OptionInfo(
         Field field,
         Option option,
         @UnknownInitialization @Nullable Object obj,
@@ -617,16 +617,16 @@ public class Options {
      * @return a synopsis of how the option can be provided on the command line
      */
     public String synopsis() {
-      String prefix = useSingleDash ? "-" : "--";
-      String name = prefix + longName;
+      StringBuilder result = new StringBuilder();
       if (shortName != null) {
-        name = String.format("-%s %s", shortName, name);
+        result.append('-').append(shortName).append(' ');
       }
-      name += String.format("=<%s>", typeName);
+      result.append(useSingleDash ? "-" : "--").append(longName);
+      result.append("=<").append(typeName).append('>');
       if (list != null) {
-        name += " [+]";
+        result.append(" [+]");
       }
-      return name;
+      return result.toString();
     }
 
     /**
@@ -656,20 +656,20 @@ public class Options {
   }
 
   /** Information about an option group. */
-  /* package */ static class OptionGroupInfo {
+  /*package*/ static class OptionGroupInfo {
 
     /** The name of this option group. */
-    /* package */ String name;
+    /*package*/ String name;
 
     /**
      * If true, this group of options will not be printed in usage output by default. However, the
      * usage information for this option group can be printed by specifying the group explicitly in
      * the call to {@link #printUsage}.
      */
-    /* package */ boolean unpublicized;
+    /*package*/ boolean unpublicized;
 
     /** List of options that belong to this group. */
-    /* package */ @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
+    /*package*/ @Modifiable @IteratorPolyMod List<OptionInfo> optionList;
 
     /**
      * Create a new option group.
@@ -677,7 +677,7 @@ public class Options {
      * @param name the name of this option group
      * @param unpublicized if true, this option group is unpublicized
      */
-    /* package */ OptionGroupInfo(String name, boolean unpublicized) {
+    /*package*/ OptionGroupInfo(String name, boolean unpublicized) {
       optionList = new ArrayList<>();
       this.name = name;
       this.unpublicized = unpublicized;
@@ -688,7 +688,7 @@ public class Options {
      *
      * @param optionGroup the option group to copy
      */
-    /* package */ OptionGroupInfo(OptionGroup optionGroup) {
+    /*package*/ OptionGroupInfo(OptionGroup optionGroup) {
       optionList = new ArrayList<>();
       this.name = optionGroup.value();
       this.unpublicized = optionGroup.unpublicized();
@@ -700,7 +700,7 @@ public class Options {
      *
      * @return true if this group of options contains at least one publicized option
      */
-    /* package */ boolean anyPublicized() {
+    /*package*/ boolean anyPublicized() {
       for (OptionInfo oi : optionList) {
         if (!oi.unpublicized) {
           return true;
@@ -891,7 +891,7 @@ public class Options {
    * @param fieldName the name of the field
    * @return the (long) name of the option
    */
-  /* package */ static String fieldNameToOptionName(String fieldName) {
+  /*package*/ static String fieldNameToOptionName(String fieldName) {
     String optionName = fieldName;
     if (optionName.indexOf('_') == -1
         && !optionName.equals(optionName.toLowerCase(Locale.getDefault()))) {
@@ -1430,7 +1430,7 @@ public class Options {
    * @return true if option groups are being used
    */
   @Pure
-  /* package */ boolean hasGroups() {
+  /*package*/ boolean hasGroups() {
     return hasGroups;
   }
 
@@ -1440,7 +1440,7 @@ public class Options {
    * @return true if single dashes are being used
    */
   @Pure
-  /* package */ boolean getUseSingleDash() {
+  /*package*/ boolean getUseSingleDash() {
     return useSingleDash;
   }
 
@@ -1449,7 +1449,7 @@ public class Options {
    *
    * @return all the defined options
    */
-  /* package */ List<OptionInfo> getOptions() {
+  /*package*/ List<OptionInfo> getOptions() {
     return options;
   }
 
@@ -1458,7 +1458,7 @@ public class Options {
    *
    * @return all the option groups
    */
-  /* package */ Collection<OptionGroupInfo> getOptionGroups() {
+  /*package*/ Collection<OptionGroupInfo> getOptionGroups() {
     return groupNameToOptionGroup.values();
   }
 
@@ -1552,6 +1552,7 @@ public class Options {
    * @return a value of the given type, whose printed representation is {@code argValue}
    * @throws ArgException if {@code argValue} is not parsable as {@code type}
    */
+  @SuppressWarnings("PMD.PreserveStackTrace") // the stack trace is irrelevant, for a user error
   private static Object getScalarArg(Class<?> type, String argName, String argValue)
       throws ArgException {
     if (type == Boolean.TYPE || type == Boolean.class) {

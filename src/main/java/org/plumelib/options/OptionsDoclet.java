@@ -352,7 +352,7 @@ public class OptionsDoclet implements Doclet {
    *
    * <p>Is abstract because it does not provide an implementation of the {@code process} method.
    */
-  /* package */ abstract static class DocletOption implements Doclet.Option {
+  /*package*/ abstract static class DocletOption implements Doclet.Option {
     /** The number of arguments this option will consume. */
     private int argumentCount;
 
@@ -380,7 +380,7 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    /* package */ DocletOption(
+    /*package*/ DocletOption(
         String name, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
@@ -398,7 +398,7 @@ public class OptionsDoclet implements Doclet {
      * @param argumentCount the number of arguments this option will consume
      * @param description the user-friendly description of the option
      */
-    /* package */ DocletOption(
+    /*package*/ DocletOption(
         String name, String alias, String parameters, int argumentCount, String description) {
       this.argumentCount = argumentCount;
       this.description = description;
@@ -1041,7 +1041,7 @@ public class OptionsDoclet implements Doclet {
   }
 
   /** Converts a DocTree to an HTML string. */
-  /* package */ static class DocCommentToHtmlVisitor
+  /*package*/ static class DocCommentToHtmlVisitor
       extends SimpleDocTreeVisitor<Void, StringBuilder> {
 
     /** Create a new DocCommentToHtmlVisitor. */
@@ -1063,7 +1063,7 @@ public class OptionsDoclet implements Doclet {
      * @param list a list of DocTrees
      * @param sb where to produce output
      */
-    /* package */ void visitList(List<? extends DocTree> list, StringBuilder sb) {
+    /*package*/ void visitList(List<? extends DocTree> list, StringBuilder sb) {
       for (DocTree dt : list) {
         visit(dt, sb);
       }
