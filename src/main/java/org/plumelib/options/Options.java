@@ -368,7 +368,7 @@ public class Options {
   private StringBuilder optionsString = new StringBuilder();
 
   /** The system-dependent line separator. */
-  private static final String lineSeparator = System.lineSeparator();
+  private static final String LINE_SEPARATOR = System.lineSeparator();
 
   /**
    * The primitive type wrappers. Each is converted by {@link #getScalarArg}, exactly as the
@@ -1291,7 +1291,7 @@ public class Options {
       maxLength = Math.max(maxLength, maxOptionLength(gi.optionList, showUnpublicized));
     }
 
-    StringJoiner buf = new StringJoiner(lineSeparator);
+    StringJoiner buf = new StringJoiner(LINE_SEPARATOR);
     for (OptionGroupInfo gi : groups) {
       buf.add(String.format("%n%s:", gi.name));
       buf.add(formatOptions(gi.optionList, maxLength, showUnpublicized));
@@ -1381,7 +1381,7 @@ public class Options {
    * @return the formatted options
    */
   private String formatOptions(List<OptionInfo> optList, int maxLength, boolean showUnpublicized) {
-    StringJoiner buf = new StringJoiner(lineSeparator);
+    StringJoiner buf = new StringJoiner(LINE_SEPARATOR);
     for (OptionInfo oi : optList) {
       if (oi.unpublicized && !showUnpublicized) {
         continue;
@@ -1756,7 +1756,7 @@ public class Options {
    * @return the current setting of each included option, one per line
    */
   public String settings(boolean showUnpublicized) {
-    StringJoiner out = new StringJoiner(lineSeparator);
+    StringJoiner out = new StringJoiner(LINE_SEPARATOR);
 
     // Determine the length of the longest name
     int maxLength = maxOptionLength(options, showUnpublicized);
@@ -1788,7 +1788,7 @@ public class Options {
   })
   @SideEffectFree
   public String toString(@GuardSatisfied Options this) {
-    StringJoiner out = new StringJoiner(lineSeparator);
+    StringJoiner out = new StringJoiner(LINE_SEPARATOR);
 
     for (OptionInfo oi : options) {
       out.add(oi.toString());

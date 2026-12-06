@@ -174,7 +174,7 @@ import org.plumelib.reflection.Signatures;
 public class OptionsDoclet implements Doclet {
 
   /** The system-specific line separator. */
-  private static final String lineSep = System.lineSeparator();
+  private static final String LINE_SEPARATOR = System.lineSeparator();
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -637,7 +637,7 @@ public class OptionsDoclet implements Doclet {
   @RequiresNonNull("docFile")
   @SuppressWarnings("PMD.AssignmentInOperand") // idiomatic read-until-null loop
   private String newDocFileText() {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     try (BufferedReader doc = Files.newBufferedReader(docFile.toPath(), UTF_8)) {
       String docline;
       boolean replacing = false;
@@ -804,7 +804,7 @@ public class OptionsDoclet implements Doclet {
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToHtml(int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
 
     Set<? extends Element> classes = denv.getSpecifiedElements();
     if (includeClassDoc && !classes.isEmpty()) {
@@ -857,7 +857,7 @@ public class OptionsDoclet implements Doclet {
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToJavadoc(int padding, int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
     for (String line : optionsToHtml(refillWidth - padding - 2).lines().toList()) {
       StringBuilder bb = new StringBuilder();
@@ -886,7 +886,7 @@ public class OptionsDoclet implements Doclet {
    */
   private String optionListToHtml(
       List<Options.OptionInfo> optList, int padding, int firstLinePadding, int refillWidth) {
-    StringJoiner b = new StringJoiner(lineSep);
+    StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(" ", padding);
     for (Options.OptionInfo oi : optList) {
       if (oi.unpublicized) {
@@ -923,11 +923,11 @@ public class OptionsDoclet implements Doclet {
 
     // suffix is text *not* to refill.
     String suffix = null;
-    int ulPos = in.indexOf(lineSep + "<ul>" + lineSep);
+    int ulPos = in.indexOf(LINE_SEPARATOR + "<ul>" + LINE_SEPARATOR);
     if (ulPos != -1) {
       @SuppressWarnings(
           "index:argument") // https://github.com/panacekcz/checker-framework/issues/23
-      String suffixTemp = in.substring(ulPos + lineSep.length());
+      String suffixTemp = in.substring(ulPos + LINE_SEPARATOR.length());
       suffix = suffixTemp;
       in = in.substring(0, ulPos);
     }
@@ -941,7 +941,7 @@ public class OptionsDoclet implements Doclet {
     }
     String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
     String paddingStr = StringUtils.repeat(" ", padding);
-    StringJoiner multiLine = new StringJoiner(lineSep);
+    StringJoiner multiLine = new StringJoiner(LINE_SEPARATOR);
     while (oneLine.length() > refillWidth) {
       int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
       if (breakLoc == -1) {
@@ -1004,7 +1004,7 @@ public class OptionsDoclet implements Doclet {
       }
     }
     if (oi.baseType.isEnum()) {
-      b.append(lineSep).append("<ul>").append(lineSep);
+      b.append(LINE_SEPARATOR).append("<ul>").append(LINE_SEPARATOR);
       assert oi.enumJdoc != null
           : "@AssumeAssertion(nullness): dependent: non-null if oi.baseType is an enum";
       for (Map.Entry<String, String> entry : oi.enumJdoc.entrySet()) {
@@ -1013,9 +1013,9 @@ public class OptionsDoclet implements Doclet {
           b.append(' ').append(entry.getValue());
         }
         // b.append("</li>");
-        b.append(lineSep);
+        b.append(LINE_SEPARATOR);
       }
-      b.append("</ul>").append(lineSep);
+      b.append("</ul>").append(LINE_SEPARATOR);
     }
     return b.toString();
   }
