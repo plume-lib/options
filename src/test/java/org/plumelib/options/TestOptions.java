@@ -307,23 +307,23 @@ public class TestOptions {
    */
   @Test
   void testOptionGroups() throws ArgException {
-    // TODO: The following two exception tests are not adequate.  There must be
-    // a better way to do these.
-    try {
-      new Options("test", TestOptionGroups1.class);
-    } catch (Error e) {
-      assert e.getMessage() != null
-          && e.getMessage()
-                  .indexOf("missing @OptionGroup annotation on the first @Option-annotated field")
-              > -1;
-    }
+    Error e1 =
+        Assertions.assertThrows(Error.class, () -> new Options("test", TestOptionGroups1.class));
+    String message1 = e1.getMessage();
+    Assertions.assertTrue(
+        message1 != null
+            && message1.contains(
+                "missing @OptionGroup annotation on the first @Option-annotated field"),
+        message1);
 
-    try {
-      new Options("test", TestOptionGroups2.class, TestOptionGroups1.class);
-    } catch (Error e) {
-      assert e.getMessage() != null
-          && e.getMessage().indexOf("missing @OptionGroup annotation in field") > -1;
-    }
+    Error e2 =
+        Assertions.assertThrows(
+            Error.class,
+            () -> new Options("test", TestOptionGroups2.class, TestOptionGroups1.class));
+    String message2 = e2.getMessage();
+    Assertions.assertTrue(
+        message2 != null && message2.contains("missing @OptionGroup annotation in field"),
+        message2);
 
     Options options = new Options("test", TestOptionGroups2.class);
 

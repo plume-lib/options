@@ -1305,8 +1305,8 @@ public class Options {
    * instance has option groups.
    *
    * @param showUnpublicized if true, treat all unpublicized options and option groups as publicized
-   * @param groupNames the names of the option groups to return. If empty, returns all option groups
-   *     that are not unpublicized.
+   * @param groupNames a list of names of option groups to return. If empty, returns all option
+   *     groups that are not unpublicized.
    * @return the option groups that {@link #usage(boolean, String...)} documents
    * @throws IllegalArgumentException if some element of {@code groupNames} is not the name of an
    *     option group, or names a group that contains no publicized options and {@code
@@ -1373,12 +1373,12 @@ public class Options {
   }
 
   /**
-   * Format a list of options for use in generating usage messages.
+   * Returns the usage-message lines for the elements of {@code optList}, one line per option.
    *
-   * @param optList the options to format
-   * @param maxLength the maximum number of characters in the output
+   * @param optList a list of options
+   * @param maxLength the width to which to pad each option's synopsis
    * @param showUnpublicized if true, include unpublicized options in the output
-   * @return the formatted options
+   * @return the usage-message lines for the elements of {@code optList}
    */
   private String formatOptions(List<OptionInfo> optList, int maxLength, boolean showUnpublicized) {
     StringJoiner buf = new StringJoiner(LINE_SEPARATOR);

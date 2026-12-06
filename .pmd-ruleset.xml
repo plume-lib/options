@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ruleset name="All Java Rules"
-         xmlns="http://sourceforge.net"
-         xmlns:xsi="http://w3.org"
-         xsi:schemaLocation="http://sourceforge.net https://sourceforge.net">
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
     <description>MDE PMD Java rules</description>
 
     <!-- 1. Best Practices: Enforces generally accepted best practices -->
@@ -21,7 +21,8 @@
     </rule>
     <rule ref="category/java/bestpractices.xml/LooseCoupling">
         <properties>
-            <property name="allowedTypes" value="org.plumelib.util.ArraysP.Partitioning" />
+            <!-- java.util.Properties is PMD's default. -->
+            <property name="allowedTypes" value="java.util.Properties,org.plumelib.util.ArraysP.Partitioning" />
         </properties>
     </rule>
 
