@@ -101,6 +101,7 @@
       <exclude name="DoNotTerminateVM"/> <!-- specific to J2EE -->
       <exclude name="NullAssignment"/>
       <exclude name="ReturnEmptyCollectionRatherThanNull"/>
+      <exclude name="UnusedNullCheckInEquals"/> <!-- buggy -->
 
       <!-- Good rules, but a heavy lift to apply. Do so later. -->
       <exclude name="AvoidCatchingGenericException"/>
