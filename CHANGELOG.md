@@ -15,6 +15,9 @@
 - With `-format javadoc`, the output of `OptionsDoclet` omits each block tag,
   such as `@see` or `@since`, in the Javadoc of an option.  `-format html`
   already omitted block tags.
+- If the Javadoc of an option contains only block tags, `OptionsDoclet` outputs
+  the description in the `@Option` annotation, as it already did for an option
+  without Javadoc.
 
 ## 3.0.0 (2026-08-05)
 

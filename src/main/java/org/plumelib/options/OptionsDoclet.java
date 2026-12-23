@@ -734,19 +734,19 @@ public class OptionsDoclet implements Doclet {
         for (VariableElement fd : fields(optDoc)) {
           if (nameWithUnderscores.equals(
               Options.fieldNameToOptionName(fd.getSimpleName().toString()))) {
-            // If Javadoc for field is unavailable, then use the @Option
-            // description in the documentation.
             DocCommentTree fieldComment = docTrees.getDocCommentTree(fd);
+            String jdoc;
             if (fieldComment == null) {
-              // oi.description is a string rather than a Javadoc (HTML) comment so we
-              // must escape it.
-              oi.jdoc = StringEscapeUtils.escapeHtml4(oi.description);
+              jdoc = "";
             } else if (formatJavadoc) {
-              // TODO: Need to remove tags from this text?
-              oi.jdoc = docCommentToJavadoc(fieldComment);
+              jdoc = docCommentToJavadoc(fieldComment);
             } else {
-              oi.jdoc = docCommentToHtml(fieldComment);
+              jdoc = docCommentToHtml(fieldComment);
             }
+            // If the field has no main description (it has no Javadoc comment, or its Javadoc
+            // comment has only block tags), then use the @Option description.  It is a string
+            // rather than a Javadoc (HTML) comment, so escape it.
+            oi.jdoc = jdoc.isBlank() ? StringEscapeUtils.escapeHtml4(oi.description) : jdoc;
             break;
           }
         }
