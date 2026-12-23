@@ -193,7 +193,7 @@ public class OptionsDoclet implements Doclet {
 
   /** Help message about options that can be specified multiple times. */
   private static final String LIST_HELP =
-      "{@code [+]} means option can be specified multiple times";
+      "<code>[+]</code> means option can be specified multiple times";
 
   /** Marker for start of options documentation. */
   private String startDelim = "<!-- start options doc (DO NOT EDIT BY HAND) -->";
@@ -986,7 +986,7 @@ public class OptionsDoclet implements Doclet {
       String prefix = getUseSingleDash() ? "-" : "--";
       f.format("<b>%s%s=</b><i>%s</i>", prefix, oi.longName, oi.typeName);
       if (oi.list != null) {
-        b.append(" {@code [+]}");
+        b.append(" <code>[+]</code>");
       }
       f.format(".%n ");
       f.format("%s", StringUtils.repeat(" ", padding));
@@ -1083,10 +1083,12 @@ public class OptionsDoclet implements Doclet {
    * JDK 24 and earlier. JDK 25 and later usually remove that space, but not if the comment's text
    * starts on the same line as the opening delimiter.
    *
-   * <p>If every line after the first is indented relative to the first line, as when the first line
-   * is {@code <pre>} and the last line ends with {@code </pre>}, then this method removes that
-   * relative indentation too. It cannot retain the relative indentation, because {@code text} does
-   * not indicate whether the JDK already removed the space that follows the asterisk.
+   * <p>If the first line ends within a {@code <pre>} element, then indentation relative to the
+   * first line is significant, so this method removes at most one space from the start of each
+   * line: the space that follows the asterisk. If the JDK already removed that space, and every
+   * line after the first is indented relative to the first line, then this method removes one space
+   * too many. It cannot avoid doing so, because {@code text} does not indicate what the JDK
+   * removed.
    *
    * @param text all or part of the text of a Javadoc comment, without the comment delimiters and
    *     the asterisks
@@ -1098,7 +1100,44 @@ public class OptionsDoclet implements Doclet {
       return text;
     }
     // The first line is separate because a DocCommentTree never retains its indentation.
-    return text.substring(0, newlinePos + 1) + text.substring(newlinePos + 1).stripIndent();
+    String firstLine = text.substring(0, newlinePos + 1);
+    String rest = text.substring(newlinePos + 1);
+    if (!endsWithinPre(firstLine)) {
+      return firstLine + rest.stripIndent();
+    }
+
+    boolean allIndented = rest.lines().allMatch(line -> line.isBlank() || line.startsWith(" "));
+    StringJoiner result = new StringJoiner("\n");
+    // The limit of -1 retains trailing empty strings, and thus a trailing newline.
+    for (String line : rest.split("\n", -1)) {
+      String unindented = allIndented && line.startsWith(" ") ? line.substring(1) : line;
+      result.add(unindented.stripTrailing());
+    }
+    return firstLine + result;
+  }
+
+  /**
+   * Returns true if {@code html} ends within a {@code <pre>} element.
+   *
+   * @param html the beginning of some HTML text
+   * @return true if {@code html} contains a {@code <pre>} tag that it does not close
+   */
+  private static boolean endsWithinPre(String html) {
+    String lowerCase = html.toLowerCase(Locale.ROOT);
+    int prePos = Math.max(lowerCase.lastIndexOf("<pre>"), lowerCase.lastIndexOf("<pre "));
+    return prePos > lowerCase.lastIndexOf("</pre>");
+  }
+
+  /**
+   * Returns HTML that displays {@code text} literally, in code font. The result is also suitable
+   * for use in a Javadoc comment: it contains no at-sign, which Javadoc might treat as starting a
+   * tag.
+   *
+   * @param text plain text, not HTML
+   * @return HTML that displays {@code text}
+   */
+  private static String textToCodeHtml(String text) {
+    return "<code>" + StringEscapeUtils.escapeHtml4(text).replace("@", "&#64;") + "</code>";
   }
 
   /** Converts a DocTree to an HTML string. */
@@ -1159,9 +1198,7 @@ public class OptionsDoclet implements Doclet {
       if (!label.isEmpty()) {
         visitList(label, sb);
       } else {
-        sb.append("{@code ");
-        sb.append(node.getReference().getSignature());
-        sb.append('}');
+        sb.append(textToCodeHtml(node.getReference().getSignature()));
       }
       return null;
     }
@@ -1169,9 +1206,8 @@ public class OptionsDoclet implements Doclet {
     // LiteralTree is for {@code ...} and {@literal ...}.
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
-      sb.append("{@code ");
-      visitText(node.getBody(), sb);
-      sb.append('}');
+      // The body is literal text rather than HTML, so escape it.
+      sb.append(textToCodeHtml(node.getBody().getBody()));
       return null;
     }
 

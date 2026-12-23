@@ -70,7 +70,7 @@ public class TestOptionsDoclet {
   @Test
   public void testCommonIndentation() throws IOException {
     Assertions.assertEquals(
-        "First line\nsecond line.\n\n<p>A <b>bold</b>\n{@code code} word.",
+        "First line\nsecond line.\n\n<p>A <b>bold</b>\n<code>code</code> word.",
         toHtml(
             """
             /**
@@ -133,9 +133,64 @@ public class TestOptionsDoclet {
             """));
   }
 
+  /** Tests that the HTML retains indentation relative to a first line that is preformatted. */
+  @Test
+  public void testIndentationRelativeToFirstLine() throws IOException {
+    Assertions.assertEquals(
+        "<pre>first\n  second</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second</pre> */\
+            """));
+    Assertions.assertEquals(
+        "<pre>first\n  second\n\nthird</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second
+             *
+             * third</pre> */\
+            """));
+  }
+
   /** Tests a comment that contains only one line. */
   @Test
   public void testOneLine() throws IOException {
     Assertions.assertEquals("Only line.", toHtml("/** Only line. */"));
+  }
+
+  /** Tests that the HTML contains no inline Javadoc tag. */
+  @Test
+  public void testInlineTags() throws IOException {
+    Assertions.assertEquals(
+        "Use <code>--flag</code>, <code>String</code>, or the label.",
+        toHtml("/** Use {@code --flag}, {@link String}, or {@link String the label}. */"));
+  }
+
+  /** Tests that the HTML escapes the content of an inline Javadoc tag, but not other text. */
+  @Test
+  public void testEscapeHtml() throws IOException {
+    Assertions.assertEquals(
+        "<b>Use</b> <code>List&lt;String&gt;</code>, <code>a &amp;&amp; b</code>,"
+            + " <code>&amp;lt;</code>, <code>x &lt; y</code>, or &lt;.",
+        toHtml(
+            "/** <b>Use</b> {@code List<String>}, {@code a && b},"
+                + " {@code &lt;}, {@literal x < y}, or &lt;. */"));
+    Assertions.assertEquals(
+        "See <code>java.util.List&lt;String&gt;</code>.",
+        toHtml("/** See {@link java.util.List<String>}. */"));
+  }
+
+  /** Tests that the HTML escapes the text of inline tags. */
+  @Test
+  public void testInlineTagEscaping() throws IOException {
+    Assertions.assertEquals(
+        "<code>#use(java.util.List&lt;String&gt;)</code>",
+        toHtml("/** {@link #use(java.util.List<String>)} */"));
+    Assertions.assertEquals(
+        "<code>List&lt;String&gt; &amp;amp;</code>", toHtml("/** {@code List<String> &amp;} */"));
+    Assertions.assertEquals(
+        "<code>{&#64;notARealTag value}</code>", toHtml("/** {@code {@notARealTag value}} */"));
   }
 }
