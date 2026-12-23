@@ -184,7 +184,7 @@ public class OptionsDoclet implements Doclet {
    * Javadoc tag, or a curly brace.
    */
   private static final Pattern BLOCK_TOKEN =
-      Pattern.compile("</?(?:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
+      Pattern.compile("</?(?i:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -920,10 +920,9 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
-   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block whose start tag
-   * is the first text on a line or immediately follows another such block; only indents each of its
-   * lines by {@code padding}. Puts the text that follows a block on a new line. Ignores a tag that
-   * is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
+   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block; only indents
+   * each of its lines by {@code padding}. Starts a new line before and after each such block.
+   * Ignores a tag that is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
    *
    * @param in the string to refill
    * @param padding each line, other than the first, starts with this many spaces
@@ -971,13 +970,13 @@ public class OptionsDoclet implements Doclet {
         if (blockDepth > 0) {
           blockDepth++;
         } else {
-          int lineStart = in.lastIndexOf('\n', matcher.start()) + 1;
-          int blockStart = Math.max(start, lineStart);
-          if (in.substring(blockStart, matcher.start()).isBlank()) {
-            refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
-            start = blockStart;
-            blockDepth = 1;
-          }
+          int lineStart = Math.max(start, in.lastIndexOf('\n', matcher.start()) + 1);
+          // If the start tag is the first text on its line, retain its indentation.
+          int blockStart =
+              in.substring(lineStart, matcher.start()).isBlank() ? lineStart : matcher.start();
+          refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
+          start = blockStart;
+          blockDepth = 1;
         }
       }
     }
@@ -1024,21 +1023,23 @@ public class OptionsDoclet implements Doclet {
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
-    String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
-    String paddingStr = StringUtils.repeat(" ", padding);
-    while (oneLine.length() > refillWidth) {
-      int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
+    // The text that is not yet in `result`, without padding.
+    String rest = compressedSpaces;
+    int linePadding = firstLinePadding;
+    while (linePadding + rest.length() > refillWidth) {
+      int breakLoc = rest.lastIndexOf(' ', refillWidth - linePadding);
+      if (breakLoc == -1) {
+        // The first word is too long to fit on a line, so break after it.
+        breakLoc = rest.indexOf(' ');
+      }
       if (breakLoc == -1) {
         break;
       }
-      String firstPart = oneLine.substring(0, breakLoc);
-      if (firstPart.isBlank()) {
-        break;
-      }
-      result.add(firstPart);
-      oneLine = paddingStr + oneLine.substring(breakLoc + 1);
+      result.add(StringUtils.repeat(" ", linePadding) + rest.substring(0, breakLoc));
+      rest = rest.substring(breakLoc + 1);
+      linePadding = padding;
     }
-    result.add(oneLine);
+    result.add(StringUtils.repeat(" ", linePadding) + rest);
   }
 
   /**

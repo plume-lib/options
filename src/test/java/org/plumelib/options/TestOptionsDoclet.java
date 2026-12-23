@@ -301,6 +301,110 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /** Tests that {@code refill} recognizes a block whose start tag follows text on the same line. */
+  @Test
+  public void testRefillBlockAfterText() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text. Example:",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    <p>",
+            "    <pre>",
+            "    code",
+            "    </pre>",
+            "    Values:",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                Example: <pre>
+                  outer
+                    inner
+                </pre>
+                <p><pre>
+                code
+                </pre>
+                Values: <ul>
+                  <li>item
+                </ul>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} recognizes a block whose tags are uppercase. */
+  @Test
+  public void testRefillUppercaseTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <UL>",
+            "      <LI>item",
+            "    </UL>",
+            "    <PRE>",
+            "      outer",
+            "        inner",
+            "    </PRE>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <UL>
+                  <LI>item
+                </UL>
+                <PRE>
+                  outer
+                    inner
+                </PRE>
+                More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} wraps the text that follows a word that is too long for a line. */
+  @Test
+  public void testRefillLongWord() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>See",
+            "    https://example.com/a/very/long/path/name",
+            "    for more information about this",
+            "    option.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    https://example.com/a/very/long/path/name",
+            "    https://example.com/another/long/path"),
+        OptionsDoclet.refill(
+                """
+                <li>See https://example.com/a/very/long/path/name
+                for more information about this option.
+                <ul>
+                  <li>item
+                </ul>
+                https://example.com/a/very/long/path/name
+                https://example.com/another/long/path
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {
