@@ -743,7 +743,7 @@ public class OptionsDoclet implements Doclet {
               oi.jdoc = StringEscapeUtils.escapeHtml4(oi.description);
             } else if (formatJavadoc) {
               // TODO: Need to remove tags from this text?
-              oi.jdoc = fieldComment.toString();
+              oi.jdoc = stripCommonIndentation(fieldComment.toString());
             } else {
               oi.jdoc = docCommentToHtml(fieldComment);
             }
@@ -1030,6 +1030,8 @@ public class OptionsDoclet implements Doclet {
    * comment while still being presentable. Ideally, @link/@see tags would be converted to HTML
    * links that point to actual documentation.
    *
+   * <p>The output omits the indentation that is common to every line after the first.
+   *
    * @param docCommentTree a Javadoc comment to convert to HTML
    * @return HTML version of doc
    */
@@ -1041,7 +1043,28 @@ public class OptionsDoclet implements Doclet {
     StringBuilder result = new StringBuilder();
 
     new DocCommentToHtmlVisitor().visitDocComment(docCommentTree, result);
-    return result.toString();
+    return stripCommonIndentation(result.toString());
+  }
+
+  /**
+   * Returns {@code text}, without the indentation that is common to every line after the first.
+   * Also removes trailing spaces from each line after the first.
+   *
+   * <p>This makes the output of this doclet independent of the JDK version. In a {@code
+   * DocCommentTree}, each line after the first retains the space that follows the asterisk, under
+   * JDK 24 and earlier. JDK 25 and later usually remove that space, but not if the comment's text
+   * starts on the same line as the opening delimiter.
+   *
+   * @param text the text of a Javadoc comment, without the comment delimiters and the asterisks
+   * @return {@code text}, without common indentation
+   */
+  private static String stripCommonIndentation(String text) {
+    int newlinePos = text.indexOf('\n');
+    if (newlinePos == -1) {
+      return text;
+    }
+    // The first line is separate because a DocCommentTree never retains its indentation.
+    return text.substring(0, newlinePos + 1) + text.substring(newlinePos + 1).stripIndent();
   }
 
   /** Converts a DocTree to an HTML string. */
