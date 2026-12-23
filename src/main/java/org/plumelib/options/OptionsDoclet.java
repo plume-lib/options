@@ -743,7 +743,7 @@ public class OptionsDoclet implements Doclet {
               oi.jdoc = StringEscapeUtils.escapeHtml4(oi.description);
             } else if (formatJavadoc) {
               // TODO: Need to remove tags from this text?
-              oi.jdoc = stripCommonIndentation(fieldComment.toString());
+              oi.jdoc = docCommentToJavadoc(fieldComment);
             } else {
               oi.jdoc = docCommentToHtml(fieldComment);
             }
@@ -1047,6 +1047,34 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
+   * Returns the text of {@code docCommentTree}, including its inline tags and block tags.
+   *
+   * <p>The output omits the indentation that is common to every line after the first of the main
+   * description. Likewise, it omits the indentation that is common to every line after the first of
+   * each block tag.
+   *
+   * @param docCommentTree a Javadoc comment
+   * @return the text of {@code docCommentTree}, without the comment delimiters and the asterisks
+   */
+  /*package*/ static String docCommentToJavadoc(DocCommentTree docCommentTree) {
+    StringBuilder body = new StringBuilder();
+    for (DocTree dt : docCommentTree.getFullBody()) {
+      body.append(dt);
+    }
+
+    // Strip each part separately.  DocCommentTree.toString() starts each block tag in column 0, so
+    // the common indentation of its result is 0 if the comment contains a block tag.
+    StringJoiner result = new StringJoiner("\n");
+    if (body.length() != 0) {
+      result.add(stripCommonIndentation(body.toString()));
+    }
+    for (DocTree blockTag : docCommentTree.getBlockTags()) {
+      result.add(stripCommonIndentation(blockTag.toString()));
+    }
+    return result.toString();
+  }
+
+  /**
    * Returns {@code text}, without the indentation that is common to every line after the first.
    * Also removes trailing spaces from each line after the first.
    *
@@ -1055,7 +1083,13 @@ public class OptionsDoclet implements Doclet {
    * JDK 24 and earlier. JDK 25 and later usually remove that space, but not if the comment's text
    * starts on the same line as the opening delimiter.
    *
-   * @param text the text of a Javadoc comment, without the comment delimiters and the asterisks
+   * <p>If every line after the first is indented relative to the first line, as when the first line
+   * is {@code <pre>} and the last line ends with {@code </pre>}, then this method removes that
+   * relative indentation too. It cannot retain the relative indentation, because {@code text} does
+   * not indicate whether the JDK already removed the space that follows the asterisk.
+   *
+   * @param text all or part of the text of a Javadoc comment, without the comment delimiters and
+   *     the asterisks
    * @return {@code text}, without common indentation
    */
   private static String stripCommonIndentation(String text) {
