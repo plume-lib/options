@@ -104,4 +104,18 @@ public class TestOptionsDoclet {
         "Use <code>--flag</code>, <code>String</code>, or the label.",
         toHtml("/** Use {@code --flag}, {@link String}, or {@link String the label}. */"));
   }
+
+  /** Tests that the HTML escapes the content of an inline Javadoc tag, but not other text. */
+  @Test
+  public void testEscapeHtml() throws IOException {
+    Assertions.assertEquals(
+        "<b>Use</b> <code>List&lt;String&gt;</code>, <code>a &amp;&amp; b</code>,"
+            + " <code>&amp;lt;</code>, <code>x &lt; y</code>, or &lt;.",
+        toHtml(
+            "/** <b>Use</b> {@code List<String>}, {@code a && b},"
+                + " {@code &lt;}, {@literal x < y}, or &lt;. */"));
+    Assertions.assertEquals(
+        "See <code>java.util.List&lt;String&gt;</code>.",
+        toHtml("/** See {@link java.util.List<String>}. */"));
+  }
 }

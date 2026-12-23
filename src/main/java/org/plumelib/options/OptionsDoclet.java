@@ -1126,7 +1126,7 @@ public class OptionsDoclet implements Doclet {
         visitList(label, sb);
       } else {
         sb.append("<code>");
-        sb.append(node.getReference().getSignature());
+        sb.append(StringEscapeUtils.escapeHtml4(node.getReference().getSignature()));
         sb.append("</code>");
       }
       return null;
@@ -1136,7 +1136,8 @@ public class OptionsDoclet implements Doclet {
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
       sb.append("<code>");
-      visitText(node.getBody(), sb);
+      // The body is literal text rather than HTML, so escape it.
+      sb.append(StringEscapeUtils.escapeHtml4(node.getBody().getBody()));
       sb.append("</code>");
       return null;
     }

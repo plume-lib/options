@@ -14,6 +14,8 @@
   space.
 - `OptionsDoclet` outputs `<code>...</code>` rather than `{@code ...}`, which a
   web browser displays literally.
+- `OptionsDoclet` escapes HTML special characters within `{@code ...}`,
+  `{@literal ...}`, and `{@link ...}`.
 
 ## 3.0.0 (2026-08-05)
 
