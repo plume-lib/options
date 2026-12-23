@@ -12,6 +12,9 @@
 - The output of `OptionsDoclet` does not depend on the JDK version.  Previously,
   under JDK 24 and earlier, most lines of a description started with an extra
   space.
+- With `-format javadoc`, the output of `OptionsDoclet` omits each block tag,
+  such as `@see` or `@since`, in the Javadoc of an option.  `-format html`
+  already omitted block tags.
 
 ## 3.0.0 (2026-08-05)
 

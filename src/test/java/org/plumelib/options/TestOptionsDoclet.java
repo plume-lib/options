@@ -95,11 +95,11 @@ public class TestOptionsDoclet {
             """));
   }
 
-  /** Tests that the Javadoc text omits common indentation, even if the comment has a block tag. */
+  /** Tests that the Javadoc text omits common indentation and block tags. */
   @Test
   public void testJavadocBlockTags() throws IOException {
     Assertions.assertEquals(
-        "First line\n<ul>\n  <li>{@code item}\n</ul>\n@see String\n@since 1.0,\nor earlier",
+        "First line\n<ul>\n  <li>{@code item}\n</ul>",
         toJavadoc(
             """
             /**
@@ -113,7 +113,7 @@ public class TestOptionsDoclet {
              *     or earlier
              */\
             """));
-    Assertions.assertEquals("@see String", toJavadoc("/** @see String */"));
+    Assertions.assertEquals("", toJavadoc("/** @see String */"));
   }
 
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
