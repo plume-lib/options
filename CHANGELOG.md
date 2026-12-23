@@ -9,11 +9,6 @@
   A client that removes quote characters from the tokens itself should stop
   doing so; otherwise, it corrupts values that begin or end with a quote
   character.
-- The output of `OptionsDoclet` does not depend on the JDK version.  Previously,
-  under JDK 24 and earlier, most lines of a description started with an extra
-  space.
-- `OptionsDoclet` outputs `<code>...</code>` rather than `{@code ...}`, which a
-  web browser displays literally.
 - `OptionsDoclet` escapes HTML special characters within `{@code ...}`,
   `{@literal ...}`, and `{@link ...}`.
 

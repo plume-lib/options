@@ -133,6 +133,27 @@ public class TestOptionsDoclet {
             """));
   }
 
+  /** Tests that the HTML retains indentation relative to a first line that is preformatted. */
+  @Test
+  public void testIndentationRelativeToFirstLine() throws IOException {
+    Assertions.assertEquals(
+        "<pre>first\n  second</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second</pre> */\
+            """));
+    Assertions.assertEquals(
+        "<pre>first\n  second\n\nthird</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second
+             *
+             * third</pre> */\
+            """));
+  }
+
   /** Tests a comment that contains only one line. */
   @Test
   public void testOneLine() throws IOException {
@@ -159,5 +180,17 @@ public class TestOptionsDoclet {
     Assertions.assertEquals(
         "See <code>java.util.List&lt;String&gt;</code>.",
         toHtml("/** See {@link java.util.List<String>}. */"));
+  }
+
+  /** Tests that the HTML escapes the text of inline tags. */
+  @Test
+  public void testInlineTagEscaping() throws IOException {
+    Assertions.assertEquals(
+        "<code>#use(java.util.List&lt;String&gt;)</code>",
+        toHtml("/** {@link #use(java.util.List<String>)} */"));
+    Assertions.assertEquals(
+        "<code>List&lt;String&gt; &amp;amp;</code>", toHtml("/** {@code List<String> &amp;} */"));
+    Assertions.assertEquals(
+        "<code>{&#64;notARealTag value}</code>", toHtml("/** {@code {@notARealTag value}} */"));
   }
 }
