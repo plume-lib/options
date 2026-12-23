@@ -22,13 +22,13 @@ public class TestOptionsDoclet {
   public TestOptionsDoclet() {}
 
   /**
-   * Returns the result of applying {@link OptionsDoclet#docCommentToHtml} to {@code comment}.
+   * Returns the result of parsing {@code comment}.
    *
    * @param comment a Javadoc comment, including its delimiters
-   * @return the HTML for {@code comment}
+   * @return the parse tree for {@code comment}
    * @throws IOException if the compiler cannot read its input
    */
-  private static String toHtml(String comment) throws IOException {
+  private static DocCommentTree parse(String comment) throws IOException {
     String source = comment + "\nclass C {}\n";
     JavaFileObject file =
         new SimpleJavaFileObject(URI.create("string:///C.java"), JavaFileObject.Kind.SOURCE) {
@@ -41,8 +41,29 @@ public class TestOptionsDoclet {
     JavacTask task = (JavacTask) compiler.getTask(null, null, null, null, null, List.of(file));
     CompilationUnitTree unit = task.parse().iterator().next();
     TreePath classPath = new TreePath(new TreePath(unit), unit.getTypeDecls().get(0));
-    DocCommentTree docComment = DocTrees.instance(task).getDocCommentTree(classPath);
-    return OptionsDoclet.docCommentToHtml(docComment);
+    return DocTrees.instance(task).getDocCommentTree(classPath);
+  }
+
+  /**
+   * Returns the result of applying {@link OptionsDoclet#docCommentToHtml} to {@code comment}.
+   *
+   * @param comment a Javadoc comment, including its delimiters
+   * @return the HTML for {@code comment}
+   * @throws IOException if the compiler cannot read its input
+   */
+  private static String toHtml(String comment) throws IOException {
+    return OptionsDoclet.docCommentToHtml(parse(comment));
+  }
+
+  /**
+   * Returns the result of applying {@link OptionsDoclet#docCommentToJavadoc} to {@code comment}.
+   *
+   * @param comment a Javadoc comment, including its delimiters
+   * @return the Javadoc text for {@code comment}
+   * @throws IOException if the compiler cannot read its input
+   */
+  private static String toJavadoc(String comment) throws IOException {
+    return OptionsDoclet.docCommentToJavadoc(parse(comment));
   }
 
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */
@@ -72,6 +93,27 @@ public class TestOptionsDoclet {
             /** First line
              * second line. */\
             """));
+  }
+
+  /** Tests that the Javadoc text omits common indentation, even if the comment has a block tag. */
+  @Test
+  public void testJavadocBlockTags() throws IOException {
+    Assertions.assertEquals(
+        "First line\n<ul>\n  <li>{@code item}\n</ul>\n@see String\n@since 1.0,\nor earlier",
+        toJavadoc(
+            """
+            /**
+             * First line
+             * <ul>
+             *   <li>{@code item}
+             * </ul>
+             *
+             * @see String
+             * @since 1.0,
+             *     or earlier
+             */\
+            """));
+    Assertions.assertEquals("@see String", toJavadoc("/** @see String */"));
   }
 
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
