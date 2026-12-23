@@ -193,7 +193,7 @@ public class OptionsDoclet implements Doclet {
 
   /** Help message about options that can be specified multiple times. */
   private static final String LIST_HELP =
-      "{@code [+]} means option can be specified multiple times";
+      "<code>[+]</code> means option can be specified multiple times";
 
   /** Marker for start of options documentation. */
   private String startDelim = "<!-- start options doc (DO NOT EDIT BY HAND) -->";
@@ -986,7 +986,7 @@ public class OptionsDoclet implements Doclet {
       String prefix = getUseSingleDash() ? "-" : "--";
       f.format("<b>%s%s=</b><i>%s</i>", prefix, oi.longName, oi.typeName);
       if (oi.list != null) {
-        b.append(" {@code [+]}");
+        b.append(" <code>[+]</code>");
       }
       f.format(".%n ");
       f.format("%s", StringUtils.repeat(" ", padding));
@@ -1125,9 +1125,9 @@ public class OptionsDoclet implements Doclet {
       if (!label.isEmpty()) {
         visitList(label, sb);
       } else {
-        sb.append("{@code ");
+        sb.append("<code>");
         sb.append(node.getReference().getSignature());
-        sb.append('}');
+        sb.append("</code>");
       }
       return null;
     }
@@ -1135,9 +1135,9 @@ public class OptionsDoclet implements Doclet {
     // LiteralTree is for {@code ...} and {@literal ...}.
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
-      sb.append("{@code ");
+      sb.append("<code>");
       visitText(node.getBody(), sb);
-      sb.append('}');
+      sb.append("</code>");
       return null;
     }
 

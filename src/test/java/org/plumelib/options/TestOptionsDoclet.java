@@ -49,7 +49,7 @@ public class TestOptionsDoclet {
   @Test
   public void testCommonIndentation() throws IOException {
     Assertions.assertEquals(
-        "First line\nsecond line.\n\n<p>A <b>bold</b>\n{@code code} word.",
+        "First line\nsecond line.\n\n<p>A <b>bold</b>\n<code>code</code> word.",
         toHtml(
             """
             /**
@@ -95,5 +95,13 @@ public class TestOptionsDoclet {
   @Test
   public void testOneLine() throws IOException {
     Assertions.assertEquals("Only line.", toHtml("/** Only line. */"));
+  }
+
+  /** Tests that the HTML contains no inline Javadoc tag. */
+  @Test
+  public void testInlineTags() throws IOException {
+    Assertions.assertEquals(
+        "Use <code>--flag</code>, <code>String</code>, or the label.",
+        toHtml("/** Use {@code --flag}, {@link String}, or {@link String the label}. */"));
   }
 }

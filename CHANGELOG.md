@@ -12,6 +12,8 @@
 - The output of `OptionsDoclet` does not depend on the JDK version.  Previously,
   under JDK 24 and earlier, most lines of a description started with an extra
   space.
+- `OptionsDoclet` outputs `<code>...</code>` rather than `{@code ...}`, which a
+  web browser displays literally.
 
 ## 3.0.0 (2026-08-05)
 
