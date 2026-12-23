@@ -14,7 +14,9 @@ import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
+import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.SeeTree;
+import com.sun.source.doctree.ValueTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.SimpleDocTreeVisitor;
 import io.github.classgraph.ClassGraph;
@@ -1208,7 +1210,21 @@ public class OptionsDoclet implements Doclet {
     // public Void visitUnknownBlockTag(UnknownBlockTagTree node, StringBuilder sb)
     // public Void visitUnknownInlineTag(UnknownInlineTagTree node, StringBuilder sb)
     // public Void visitUses(UsesTree node, StringBuilder sb)
-    // public Void visitValue(ValueTree node, StringBuilder sb)
+
+    // Output the reference rather than the tag, because the reference might be relative to a class
+    // other than the one whose documentation contains the output.
+    @Override
+    public Void visitValue(ValueTree node, StringBuilder sb) {
+      ReferenceTree reference = node.getReference();
+      if (reference == null) {
+        return defaultAction(node, sb);
+      }
+      sb.append("{@code ");
+      sb.append(reference.getSignature());
+      sb.append('}');
+      return null;
+    }
+
     // public Void visitVersion(VersionTree node, StringBuilder sb)
 
   }

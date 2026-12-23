@@ -196,6 +196,13 @@ public class TestOptionsDoclet {
             """));
   }
 
+  /** Tests that the HTML contains the reference of a {@code @value} tag, but not the tag. */
+  @Test
+  public void testValueTag() throws IOException {
+    Assertions.assertEquals(
+        "At most {@code #LIMIT} entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
+  }
+
   /** Tests a comment that contains only one line. */
   @Test
   public void testOneLine() throws IOException {
