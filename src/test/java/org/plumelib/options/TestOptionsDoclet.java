@@ -196,6 +196,14 @@ public class TestOptionsDoclet {
             """));
   }
 
+  /** Tests that the HTML contains the converted content of a {@code @summary} tag. */
+  @Test
+  public void testSummaryTag() throws IOException {
+    Assertions.assertEquals(
+        "The opposite of {@code #GREEN}. More text.",
+        toHtml("/** {@summary The opposite of {@link #GREEN}.} More text. */"));
+  }
+
   /** Tests that the HTML contains the reference of a {@code @value} tag, but not the tag. */
   @Test
   public void testValueTag() throws IOException {

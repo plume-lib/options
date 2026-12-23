@@ -16,6 +16,7 @@ import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
 import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.SeeTree;
+import com.sun.source.doctree.SummaryTree;
 import com.sun.source.doctree.ValueTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.SimpleDocTreeVisitor;
@@ -1204,7 +1205,13 @@ public class OptionsDoclet implements Doclet {
     // public Void visitSerialField(SerialFieldTree node, StringBuilder sb)
     // public Void visitSince(SinceTree node, StringBuilder sb)
     // public Void visitStartElement(StartElementTree node, StringBuilder sb)
-    // public Void visitSummary(SummaryTree node, StringBuilder sb)
+
+    @Override
+    public Void visitSummary(SummaryTree node, StringBuilder sb) {
+      visitList(node.getSummary(), sb);
+      return null;
+    }
+
     // public Void visitText(TextTree node, StringBuilder sb)
     // public Void visitThrows(ThrowsTree node, StringBuilder sb)
     // public Void visitUnknownBlockTag(UnknownBlockTagTree node, StringBuilder sb)
