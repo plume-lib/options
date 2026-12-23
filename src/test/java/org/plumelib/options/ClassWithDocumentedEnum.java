@@ -10,12 +10,14 @@ public class ClassWithDocumentedEnum {
 
   /** A color. */
   public enum Color {
-    /** The color of a {@code Tomato}. */
+    /** The color of a tomato that is not {@linkplain #GREEN unripe}. */
     RED,
     /**
      * The color of grass.
      *
      * <p>Also the color of leaves.
+     *
+     * @since 1.0
      */
     GREEN,
     // This constant intentionally has no Javadoc comment.

@@ -78,7 +78,9 @@ public class TestOptionsDoclet {
 
   /**
    * Tests that, with {@code -format javadoc}, the output contains the Javadoc of each enum
-   * constant.
+   * constant, without block tags or links. A block tag would end the main description of the
+   * comment that contains the output, and that comment might not be in the scope of a link's
+   * reference.
    *
    * @param tempDir a temporary directory
    * @throws IOException if there is trouble reading or writing a file
@@ -117,7 +119,7 @@ public class TestOptionsDoclet {
             "* <ul>",
             "*   <li id=\"option:color\"><b>--color=</b><i>enum</i>. The color of the output. [default: RED]",
             "*       <ul>",
-            "*         <li><b>RED</b> The color of a {@code Tomato}.",
+            "*         <li><b>RED</b> The color of a tomato that is not unripe.",
             "*         <li><b>GREEN</b> The color of grass.",
             "*",
             "*       <p>Also the color of leaves.",
