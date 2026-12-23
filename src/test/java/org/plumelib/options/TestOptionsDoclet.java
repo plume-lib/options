@@ -116,6 +116,81 @@ public class TestOptionsDoclet {
     Assertions.assertEquals("@see String", toJavadoc("/** @see String */"));
   }
 
+  /** Tests that {@code refill} wraps the text after a list, but does not change the list. */
+  @Test
+  public void testRefillAfterList() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>An option whose description is",
+            "    long enough to wrap.",
+            "    <ul>",
+            "      <li>outer item that is too long to fit",
+            "        <ul>",
+            "          <li>inner item",
+            "        </ul>",
+            "    </ul>",
+            "    This text follows the list, and it",
+            "    is long enough to wrap. [default: A]",
+            "    <ul>",
+            "      <li><b>A</b>",
+            "    </ul>"),
+        OptionsDoclet.refill(
+                """
+                <li>An option whose description is long enough to wrap.
+                <ul>
+                  <li>outer item that is too long to fit
+                    <ul>
+                      <li>inner item
+                    </ul>
+                </ul>
+
+                This text follows the list, and it is long
+                enough to wrap. [default: A]
+                <ul>
+                  <li><b>A</b>
+                </ul>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} does not change preformatted text that follows a list. */
+  @Test
+  public void testRefillPreformattedText() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul>
+                <pre>
+                  outer
+                    inner
+                </pre>
+                More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {

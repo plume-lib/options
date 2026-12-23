@@ -36,6 +36,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -175,6 +177,9 @@ public class OptionsDoclet implements Doclet {
 
   /** The system-specific line separator. */
   private static final String LINE_SEPARATOR = System.lineSeparator();
+
+  /** Matches the beginning of a start tag or an end tag of a {@code <ul>} or {@code <pre>}. */
+  private static final Pattern UL_OR_PRE_TAG = Pattern.compile("</?(?:ul|pre)\\b");
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -909,33 +914,67 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Refill the string so that each line is {@code refillWidth} characters long.
+   * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
+   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block that starts on
+   * its own line; only indents each of its lines by {@code padding}.
    *
    * @param in the string to refill
    * @param padding each line, other than the first, starts with this many spaces
    * @param firstLinePadding the first line starts with this many spaces
-   * @param refillWidth the maximum width of each line in the output, including the padding
-   * @return a string in which no more than {@code refillWidth} characters appear between any two
-   *     end-of-line character sequences
+   * @param refillWidth the maximum width of each refilled line in the output, including the
+   *     padding; if it is not positive, this method returns {@code in}
+   * @return {@code in}, refilled
    */
-  @SuppressWarnings("PMD.AvoidReassigningParameters")
-  private String refill(String in, int padding, int firstLinePadding, int refillWidth) {
+  /*package*/ static String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
     }
 
-    // suffix is text *not* to refill.
-    String suffix = null;
-    int ulPos = in.indexOf(LINE_SEPARATOR + "<ul>" + LINE_SEPARATOR);
-    if (ulPos != -1) {
-      @SuppressWarnings(
-          "index:argument") // https://github.com/panacekcz/checker-framework/issues/23
-      String suffixTemp = in.substring(ulPos + LINE_SEPARATOR.length());
-      suffix = suffixTemp;
-      in = in.substring(0, ulPos);
+    String paddingStr = StringUtils.repeat(" ", padding);
+    StringJoiner result = new StringJoiner(LINE_SEPARATOR);
+    // The text to refill:  the lines since the start of `in` or since the last list or block.
+    StringJoiner text = new StringJoiner(" ");
+    int textPadding = firstLinePadding;
+    // The number of <ul> and <pre> elements that contain the start of the current line.
+    int depth = 0;
+    for (String line : in.lines().toList()) {
+      if (depth == 0) {
+        if (!line.equals("<ul>") && !line.startsWith("<pre>")) {
+          text.add(line);
+          continue;
+        }
+        refillText(text.toString(), padding, textPadding, refillWidth, result);
+        text = new StringJoiner(" ");
+        textPadding = padding;
+      }
+      result.add(paddingStr + line);
+      Matcher tagMatcher = UL_OR_PRE_TAG.matcher(line);
+      while (tagMatcher.find()) {
+        depth += tagMatcher.group().startsWith("</") ? -1 : 1;
+      }
+    }
+    refillText(text.toString(), padding, textPadding, refillWidth, result);
+    return result.toString();
+  }
+
+  /**
+   * Refills {@code text} so that each line is at most {@code refillWidth} characters long, and adds
+   * each resulting line to {@code result}. Does nothing if {@code text} is blank.
+   *
+   * @param text the text to refill
+   * @param padding each line, other than the first, starts with this many spaces
+   * @param firstLinePadding the first line starts with this many spaces
+   * @param refillWidth the maximum width of each line, including the padding; a line that contains
+   *     a longer word can exceed it
+   * @param result the lines of output, to which this method adds
+   */
+  private static void refillText(
+      String text, int padding, int firstLinePadding, int refillWidth, StringJoiner result) {
+    if (text.isBlank()) {
+      return;
     }
 
-    String compressedSpaces = in.replaceAll("[ \n\r]+", " ");
+    String compressedSpaces = text.replaceAll("[ \n\r]+", " ");
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
@@ -944,7 +983,6 @@ public class OptionsDoclet implements Doclet {
     }
     String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
     String paddingStr = StringUtils.repeat(" ", padding);
-    StringJoiner multiLine = new StringJoiner(LINE_SEPARATOR);
     while (oneLine.length() > refillWidth) {
       int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
       if (breakLoc == -1) {
@@ -954,16 +992,10 @@ public class OptionsDoclet implements Doclet {
       if (firstPart.isBlank()) {
         break;
       }
-      multiLine.add(firstPart);
+      result.add(firstPart);
       oneLine = paddingStr + oneLine.substring(breakLoc + 1);
     }
-    multiLine.add(oneLine);
-    if (suffix != null) {
-      for (String line : suffix.lines().toList()) {
-        multiLine.add(paddingStr + line);
-      }
-    }
-    return multiLine.toString();
+    result.add(oneLine);
   }
 
   /**
