@@ -405,6 +405,41 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /** Tests that {@code refill} does not start a line with a word that starts with an at sign. */
+  @Test
+  public void testRefillAtSign() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    Issue a warning about each",
+            "    redundant @Nullable annotation.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    The annotation is written as",
+            "    {@code @NonNull}."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul>
+                Issue a warning about each redundant @Nullable annotation.
+                <ul>
+                  <li>item
+                </ul>
+                The annotation is written as {@code @NonNull}.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {
