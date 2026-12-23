@@ -4,6 +4,8 @@
 
 - Tested under Java 27.
 - Requires Java 21 to run.
+- With `-format javadoc`, `OptionsDoclet` outputs the Javadoc comment of each
+  enum constant, rather than repeating the constant's name.
 - Incompatible change: `tokenize` removes the quote characters that delimit
   quoted text, as a shell does.  Previously, the returned tokens contained them.
   A client that removes quote characters from the tokens itself should stop

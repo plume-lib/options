@@ -1,19 +1,29 @@
 package org.plumelib.options;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
+import javax.tools.DiagnosticCollector;
+import javax.tools.DocumentationTool;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Tests the OptionsDoclet class. */
 public class TestOptionsDoclet {
@@ -64,6 +74,56 @@ public class TestOptionsDoclet {
    */
   private static String toJavadoc(String comment) throws IOException {
     return OptionsDoclet.docCommentToJavadoc(parse(comment));
+  }
+
+  /**
+   * Tests that, with {@code -format javadoc}, the output contains the Javadoc of each enum
+   * constant.
+   *
+   * @param tempDir a temporary directory
+   * @throws IOException if there is trouble reading or writing a file
+   */
+  @Test
+  public void testJavadocEnumConstants(@TempDir Path tempDir) throws IOException {
+    Path outFile = tempDir.resolve("options.txt");
+    DocumentationTool javadoc = ToolProvider.getSystemDocumentationTool();
+    StringWriter javadocOutput = new StringWriter();
+    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    try (StandardJavaFileManager fileManager =
+        javadoc.getStandardFileManager(diagnostics, Locale.ROOT, UTF_8)) {
+      List<String> options =
+          List.of(
+              "-classpath",
+              System.getProperty("java.class.path"),
+              "-format",
+              "javadoc",
+              "-outfile",
+              outFile.toString());
+      boolean success =
+          javadoc
+              .getTask(
+                  javadocOutput,
+                  fileManager,
+                  diagnostics,
+                  OptionsDoclet.class,
+                  options,
+                  fileManager.getJavaFileObjects(
+                      Path.of("src/test/java/org/plumelib/options/ClassWithDocumentedEnum.java")))
+              .call();
+      Assertions.assertTrue(success, () -> javadocOutput + "\n" + diagnostics.getDiagnostics());
+    }
+    Assertions.assertEquals(
+        List.of(
+            "* <ul>",
+            "*   <li id=\"option:color\"><b>--color=</b><i>enum</i>. The color of the output. [default: RED]",
+            "*       <ul>",
+            "*         <li><b>RED</b> The color of a {@code Tomato}.",
+            "*         <li><b>GREEN</b> The color of grass",
+            "*       and of leaves.",
+            "*         <li><b>BLUE</b>",
+            "*       </ul>",
+            "* </ul>"),
+        Files.readAllLines(outFile));
   }
 
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */

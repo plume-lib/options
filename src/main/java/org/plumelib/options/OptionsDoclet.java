@@ -759,7 +759,8 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Initializes {@link Options.OptionInfo#enumJdoc} for the given {@code OptionInfo}: creates a
-   * mapping from enum constants to their Javadoc.
+   * mapping from the name of each enum constant to its Javadoc, or to the empty string if the
+   * constant has no Javadoc.
    *
    * @param oi the enum option whose Javadoc to read
    */
@@ -788,10 +789,13 @@ public class OptionsDoclet implements Doclet {
     for (String name : oi.enumJdoc.keySet()) {
       for (VariableElement fd : enumConstants(enumDoc)) {
         if (fd.getSimpleName().toString().equals(name)) {
-          if (formatJavadoc) {
-            oi.enumJdoc.put(name, fd.toString());
-          } else {
-            oi.enumJdoc.put(name, docCommentToHtml(docTrees.getDocCommentTree(fd)));
+          DocCommentTree constantComment = docTrees.getDocCommentTree(fd);
+          if (constantComment != null) {
+            oi.enumJdoc.put(
+                name,
+                formatJavadoc
+                    ? docCommentToJavadoc(constantComment)
+                    : docCommentToHtml(constantComment));
           }
           break;
         }
