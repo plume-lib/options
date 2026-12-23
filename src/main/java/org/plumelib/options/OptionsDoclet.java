@@ -1083,11 +1083,12 @@ public class OptionsDoclet implements Doclet {
    * JDK 24 and earlier. JDK 25 and later usually remove that space, but not if the comment's text
    * starts on the same line as the opening delimiter.
    *
-   * <p>If the first line ends within a {@code <pre>} element, then indentation relative to the first
-   * line is significant, so this method removes at most one space from the start of each line: the
-   * space that follows the asterisk. If the JDK already removed that space, and every line after the
-   * first is indented relative to the first line, then this method removes one space too many. It
-   * cannot avoid doing so, because {@code text} does not indicate what the JDK removed.
+   * <p>If the first line ends within a {@code <pre>} element, then indentation relative to the
+   * first line is significant, so this method removes at most one space from the start of each
+   * line: the space that follows the asterisk. If the JDK already removed that space, and every
+   * line after the first is indented relative to the first line, then this method removes one space
+   * too many. It cannot avoid doing so, because {@code text} does not indicate what the JDK
+   * removed.
    *
    * @param text all or part of the text of a Javadoc comment, without the comment delimiters and
    *     the asterisks
@@ -1128,8 +1129,9 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Returns HTML that displays {@code text} literally, in code font. The result is also suitable for
-   * use in a Javadoc comment: it contains no at-sign, which Javadoc might treat as starting a tag.
+   * Returns HTML that displays {@code text} literally, in code font. The result is also suitable
+   * for use in a Javadoc comment: it contains no at-sign, which Javadoc might treat as starting a
+   * tag.
    *
    * @param text plain text, not HTML
    * @return HTML that displays {@code text}
