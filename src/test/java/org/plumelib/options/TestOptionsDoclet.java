@@ -191,6 +191,116 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /** Tests that {@code refill} recognizes a block whose start tag has attributes or is indented. */
+  @Test
+  public void testRefillBlockStartTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre class=\"language-java\">",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text.",
+            "      <pre>",
+            "        outer",
+            "          inner",
+            "      </pre>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre class="language-java">
+                  outer
+                    inner
+                </pre>
+                More
+                text.
+                  <pre>
+                    outer
+                      inner
+                  </pre>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} wraps text that is on the same line as the end tag of a block. */
+  @Test
+  public void testRefillAfterEndTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    [default: a value that is long",
+            "    enough to wrap]",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul> [default: a value that is long enough to wrap]
+                <ul>
+                  <li>item
+                </ul><pre>
+                  outer
+                    inner
+                </pre> More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} ignores a tag that is within an inline literal. */
+  @Test
+  public void testRefillTagInLiteral() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre>{@code",
+            "    if (b) {",
+            "      end = \"</ul></pre>\";",
+            "    }",
+            "    start = \"<ul>\";",
+            "    }</pre>",
+            "    Text {@literal <ul> </ul>} more text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre>{@code
+                if (b) {
+                  end = "</ul></pre>";
+                }
+                start = "<ul>";
+                }</pre>
+                Text {@literal
+                <ul>
+                </ul>} more
+                text.
+                """,
+                4,
+                2,
+                60)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {

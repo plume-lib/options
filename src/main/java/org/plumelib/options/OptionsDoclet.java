@@ -178,8 +178,13 @@ public class OptionsDoclet implements Doclet {
   /** The system-specific line separator. */
   private static final String LINE_SEPARATOR = System.lineSeparator();
 
-  /** Matches the beginning of a start tag or an end tag of a {@code <ul>} or {@code <pre>}. */
-  private static final Pattern UL_OR_PRE_TAG = Pattern.compile("</?(?:ul|pre)\\b");
+  /**
+   * Matches a token that helps to determine the extent of a block: a start tag or an end tag of a
+   * {@code <ul>} or {@code <pre>}, the beginning of an inline {@code {@code}} or {@code {@literal}}
+   * Javadoc tag, or a curly brace.
+   */
+  private static final Pattern BLOCK_TOKEN =
+      Pattern.compile("</?(?:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -915,8 +920,10 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
-   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block that starts on
-   * its own line; only indents each of its lines by {@code padding}.
+   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block whose start tag
+   * is the first text on a line or immediately follows another such block; only indents each of its
+   * lines by {@code padding}. Puts the text that follows a block on a new line. Ignores a tag that
+   * is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
    *
    * @param in the string to refill
    * @param padding each line, other than the first, starts with this many spaces
@@ -925,36 +932,75 @@ public class OptionsDoclet implements Doclet {
    *     padding; if it is not positive, this method returns {@code in}
    * @return {@code in}, refilled
    */
+  @SuppressWarnings("index:argument") // each index is 0 or comes from a match within `in`
   /*package*/ static String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
     }
 
-    String paddingStr = StringUtils.repeat(" ", padding);
     StringJoiner result = new StringJoiner(LINE_SEPARATOR);
-    // The text to refill:  the lines since the start of `in` or since the last list or block.
-    StringJoiner text = new StringJoiner(" ");
+    // The index in `in` of the start of the current text or block, which is not yet in `result`.
+    int start = 0;
     int textPadding = firstLinePadding;
-    // The number of <ul> and <pre> elements that contain the start of the current line.
-    int depth = 0;
-    for (String line : in.lines().toList()) {
-      if (depth == 0) {
-        if (!line.equals("<ul>") && !line.startsWith("<pre>")) {
-          text.add(line);
-          continue;
+    // The number of <ul> and <pre> elements that contain the current token.  It is 0 within text.
+    int blockDepth = 0;
+    // The number of unclosed curly braces, starting from that of an inline @code or @literal tag.
+    // It is 0 outside such a tag.
+    int literalDepth = 0;
+    Matcher matcher = BLOCK_TOKEN.matcher(in);
+    while (matcher.find()) {
+      String token = matcher.group();
+      if (literalDepth > 0) {
+        if (token.startsWith("{")) {
+          literalDepth++;
+        } else if (token.equals("}")) {
+          literalDepth--;
         }
-        refillText(text.toString(), padding, textPadding, refillWidth, result);
-        text = new StringJoiner(" ");
-        textPadding = padding;
-      }
-      result.add(paddingStr + line);
-      Matcher tagMatcher = UL_OR_PRE_TAG.matcher(line);
-      while (tagMatcher.find()) {
-        depth += tagMatcher.group().startsWith("</") ? -1 : 1;
+      } else if (token.startsWith("{@")) {
+        literalDepth = 1;
+      } else if (token.startsWith("</")) {
+        if (blockDepth > 0) {
+          blockDepth--;
+          if (blockDepth == 0) {
+            indentLines(in.substring(start, matcher.end()), padding, result);
+            start = matcher.end();
+            textPadding = padding;
+          }
+        }
+      } else if (token.startsWith("<")) {
+        if (blockDepth > 0) {
+          blockDepth++;
+        } else {
+          int lineStart = in.lastIndexOf('\n', matcher.start()) + 1;
+          int blockStart = Math.max(start, lineStart);
+          if (in.substring(blockStart, matcher.start()).isBlank()) {
+            refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
+            start = blockStart;
+            blockDepth = 1;
+          }
+        }
       }
     }
-    refillText(text.toString(), padding, textPadding, refillWidth, result);
+    String rest = in.substring(start);
+    if (blockDepth > 0) {
+      // The block has no end tag.
+      indentLines(rest, padding, result);
+    } else {
+      refillText(rest, padding, textPadding, refillWidth, result);
+    }
     return result.toString();
+  }
+
+  /**
+   * Adds each line of {@code block} to {@code result}, indented by {@code padding}.
+   *
+   * @param block the text to indent
+   * @param padding the number of spaces to add at the beginning of each line
+   * @param result the lines of output, to which this method adds
+   */
+  private static void indentLines(String block, int padding, StringJoiner result) {
+    String paddingStr = StringUtils.repeat(" ", padding);
+    block.lines().forEach(line -> result.add(paddingStr + line));
   }
 
   /**
@@ -974,13 +1020,10 @@ public class OptionsDoclet implements Doclet {
       return;
     }
 
-    String compressedSpaces = text.replaceAll("[ \n\r]+", " ");
+    String compressedSpaces = text.strip().replaceAll("[ \n\r]+", " ");
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
-    if (compressedSpaces.startsWith(" ")) {
-      compressedSpaces = compressedSpaces.substring(1);
-    }
     String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
     String paddingStr = StringUtils.repeat(" ", padding);
     while (oneLine.length() > refillWidth) {
