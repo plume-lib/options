@@ -15,7 +15,9 @@ public class ClassWithDocumentedEnum {
     /**
      * The color of grass.
      *
-     * <p>Also the color of leaves.
+     * <p>Also the color of leaves, but not of a <a href="#RED"><em>ripe</em> tomato</a>.
+     *
+     * <p>See <a href="https://example.com/">an example</a>.
      *
      * @since 1.0
      */

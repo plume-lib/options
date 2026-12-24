@@ -78,9 +78,9 @@ public class TestOptionsDoclet {
 
   /**
    * Tests that, with {@code -format javadoc}, the output contains the Javadoc of each enum
-   * constant, without block tags or links. A block tag would end the main description of the
-   * comment that contains the output, and that comment might not be in the scope of a link's
-   * reference.
+   * constant, without block tags, Javadoc links, or links to an anchor on the same page. A block
+   * tag would end the main description of the comment that contains the output, and that comment
+   * might not be in the scope of a link's reference.
    *
    * @param tempDir a temporary directory
    * @throws IOException if there is trouble reading or writing a file
@@ -122,7 +122,9 @@ public class TestOptionsDoclet {
             "*         <li><b>RED</b> The color of a tomato that is not unripe.",
             "*         <li><b>GREEN</b> The color of grass.",
             "*",
-            "*       <p>Also the color of leaves.",
+            "*       <p>Also the color of leaves, but not of a <em>ripe</em> tomato.",
+            "*",
+            "*       <p>See <a href=\"https://example.com/\">an example</a>.",
             "*         <li><b>BLUE</b>",
             "*       </ul>",
             "* </ul>"),
@@ -209,6 +211,37 @@ public class TestOptionsDoclet {
   public void testValueTag() throws IOException {
     Assertions.assertEquals(
         "At most {@code #LIMIT} entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
+  }
+
+  /**
+   * Tests that the HTML escapes an at sign that starts the label of a link, because Javadoc would
+   * parse an at sign that starts a line as the start of a block tag. An at sign within a {@code
+   * @code} tag must not be escaped, because Javadoc does not interpret entities there.
+   */
+  @Test
+  public void testAtSignInLinkLabel() throws IOException {
+    Assertions.assertEquals(
+        "First line\n&#64;Foo is next to a@b.\n<pre>{@code\n@Override\nvoid m()}</pre>",
+        toHtml(
+            """
+            /**
+             * First line
+             * {@linkplain #A @Foo} is next to a@b.
+             * <pre>{@code
+             * @Override
+             * void m()}</pre>
+             */\
+            """));
+  }
+
+  /**
+   * Tests that {@link OptionsDoclet#docCommentToHtml} retains a link to an anchor on the same page,
+   * because the anchor might be in the output of the doclet.
+   */
+  @Test
+  public void testSamePageAnchor() throws IOException {
+    String text = "See <a href=\"#option:color\">the color option</a>.";
+    Assertions.assertEquals(text, toHtml("/** " + text + " */"));
   }
 
   /** Tests a comment that contains only one line. */

@@ -10,13 +10,17 @@ package org.plumelib.options;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.sun.source.doctree.AttributeTree;
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.EndElementTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
 import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.SeeTree;
+import com.sun.source.doctree.StartElementTree;
 import com.sun.source.doctree.SummaryTree;
+import com.sun.source.doctree.TextTree;
 import com.sun.source.doctree.ValueTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.SimpleDocTreeVisitor;
@@ -795,7 +799,7 @@ public class OptionsDoclet implements Doclet {
           // Use docCommentToHtml even if formatJavadoc is true.  The output is a list item in the
           // comment of a different class.  There, a block tag would end the main description, and
           // a relative reference such as "#RED" would refer to the wrong class.
-          oi.enumJdoc.put(name, docCommentToHtml(docTrees.getDocCommentTree(fd)));
+          oi.enumJdoc.put(name, docCommentToHtml(docTrees.getDocCommentTree(fd), true));
           break;
         }
       }
@@ -1039,13 +1043,27 @@ public class OptionsDoclet implements Doclet {
    * @return HTML version of doc
    */
   public static String docCommentToHtml(@Nullable DocCommentTree docCommentTree) {
+    return docCommentToHtml(docCommentTree, false);
+  }
+
+  /**
+   * Replace the @link tags and block @see tags in a Javadoc comment with HTML. This method is like
+   * {@link #docCommentToHtml(DocCommentTree)}, but it can also remove same-page links.
+   *
+   * @param docCommentTree a Javadoc comment to convert to HTML
+   * @param removeSamePageLinks if true, replace each HTML link to an anchor on the same page, such
+   *     as {@code <a href="#RED">red</a>}, by the content of the link
+   * @return HTML version of {@code docCommentTree}
+   */
+  private static String docCommentToHtml(
+      @Nullable DocCommentTree docCommentTree, boolean removeSamePageLinks) {
     if (docCommentTree == null) {
       return "";
     }
 
     StringBuilder result = new StringBuilder();
 
-    new DocCommentToHtmlVisitor().visitDocComment(docCommentTree, result);
+    new DocCommentToHtmlVisitor(removeSamePageLinks).visitDocComment(docCommentTree, result);
     return stripCommonIndentation(result.toString());
   }
 
@@ -1108,9 +1126,24 @@ public class OptionsDoclet implements Doclet {
   /*package*/ static class DocCommentToHtmlVisitor
       extends SimpleDocTreeVisitor<Void, StringBuilder> {
 
-    /** Create a new DocCommentToHtmlVisitor. */
-    public DocCommentToHtmlVisitor() {
+    /**
+     * If true, replace each HTML link to an anchor on the same page, such as {@code <a
+     * href="#RED">red</a>}, by the content of the link.
+     */
+    private final boolean removeSamePageLinks;
+
+    /** True while visiting the content of a link whose start tag this visitor omitted. */
+    private boolean inRemovedLink = false;
+
+    /**
+     * Creates a new DocCommentToHtmlVisitor.
+     *
+     * @param removeSamePageLinks if true, replace each HTML link to an anchor on the same page by
+     *     the content of the link
+     */
+    public DocCommentToHtmlVisitor(boolean removeSamePageLinks) {
       super();
+      this.removeSamePageLinks = removeSamePageLinks;
     }
 
     @Override
@@ -1148,7 +1181,16 @@ public class OptionsDoclet implements Doclet {
 
     // public Void visitDocRoot(DocRootTree node, StringBuilder sb)
     // public Void visitDocType(DocTypeTree node, StringBuilder sb)
-    // public Void visitEndElement(EndElementTree node, StringBuilder sb)
+
+    @Override
+    public Void visitEndElement(EndElementTree node, StringBuilder sb) {
+      if (inRemovedLink && node.getName().toString().equalsIgnoreCase("a")) {
+        inRemovedLink = false;
+        return null;
+      }
+      return defaultAction(node, sb);
+    }
+
     // public Void visitEntity(EntityTree node, StringBuilder sb)
     // public Void visitErroneous(ErroneousTree node, StringBuilder sb)
     // public Void visitHidden(HiddenTree node, StringBuilder sb)
@@ -1173,7 +1215,8 @@ public class OptionsDoclet implements Doclet {
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
       sb.append("{@code ");
-      visitText(node.getBody(), sb);
+      // Do not call visitText, because Javadoc does not interpret entities within {@code ...}.
+      sb.append(node.getBody().getBody());
       sb.append('}');
       return null;
     }
@@ -1204,7 +1247,39 @@ public class OptionsDoclet implements Doclet {
     // public Void visitSerialData(SerialDataTree node, StringBuilder sb)
     // public Void visitSerialField(SerialFieldTree node, StringBuilder sb)
     // public Void visitSince(SinceTree node, StringBuilder sb)
-    // public Void visitStartElement(StartElementTree node, StringBuilder sb)
+
+    @Override
+    public Void visitStartElement(StartElementTree node, StringBuilder sb) {
+      if (removeSamePageLinks && isSamePageLink(node)) {
+        inRemovedLink = true;
+        return null;
+      }
+      return defaultAction(node, sb);
+    }
+
+    /**
+     * Returns true if {@code node} starts a link to an anchor on the same page, such as {@code <a
+     * href="#RED">}.
+     *
+     * @param node the start tag of an HTML element
+     * @return true if {@code node} starts a link to an anchor on the same page
+     */
+    private static boolean isSamePageLink(StartElementTree node) {
+      if (!node.getName().toString().equalsIgnoreCase("a")) {
+        return false;
+      }
+      for (DocTree dt : node.getAttributes()) {
+        if (dt instanceof AttributeTree attribute
+            && attribute.getName().toString().equalsIgnoreCase("href")) {
+          List<? extends DocTree> value = attribute.getValue();
+          return value != null
+              && !value.isEmpty()
+              && value.get(0) instanceof TextTree text
+              && text.getBody().startsWith("#");
+        }
+      }
+      return false;
+    }
 
     @Override
     public Void visitSummary(SummaryTree node, StringBuilder sb) {
@@ -1212,7 +1287,15 @@ public class OptionsDoclet implements Doclet {
       return null;
     }
 
-    // public Void visitText(TextTree node, StringBuilder sb)
+    // Escape an at sign that starts the text or a line of the text.  The text might be the label of
+    // a link that starts a line.  If the output is put in a Javadoc comment, then Javadoc would
+    // parse an unescaped at sign there as the start of a block tag.
+    @Override
+    public Void visitText(TextTree node, StringBuilder sb) {
+      sb.append(node.getBody().replaceAll("(?m)^([ \\t]*)@", "$1&#64;"));
+      return null;
+    }
+
     // public Void visitThrows(ThrowsTree node, StringBuilder sb)
     // public Void visitUnknownBlockTag(UnknownBlockTagTree node, StringBuilder sb)
     // public Void visitUnknownInlineTag(UnknownInlineTagTree node, StringBuilder sb)
