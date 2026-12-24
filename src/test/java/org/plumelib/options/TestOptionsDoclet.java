@@ -162,6 +162,18 @@ public class TestOptionsDoclet {
     Assertions.assertTrue(output.contains("Set the timeout (&gt; 0) [default: 5]"), () -> output);
   }
 
+  /**
+   * Tests that the Javadoc output does not contain a comment terminator, even if the description in
+   * {@code @Option} and the default value do.
+   */
+  @Test
+  public void testCommentTerminator(@TempDir Path dir) throws IOException {
+    String output = runDoclet("javadoc", dir);
+    Assertions.assertFalse(output.contains("*/"), () -> output);
+    Assertions.assertTrue(output.contains("src/**&#47;*.java [default: "), () -> output);
+    Assertions.assertTrue(output.contains("test/**&#47;*.java]"), () -> output);
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {

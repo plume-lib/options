@@ -852,7 +852,8 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Returns the HTML documentation for the underlying Options instance, formatted as a Javadoc
-   * comment.
+   * comment. In the output, an HTML entity replaces the slash of each comment terminator, so that
+   * the output does not end the Javadoc comment that contains it.
    *
    * @param padding the number of leading spaces to add in the Javadoc output, before "* "
    * @param refillWidth the number of columns to fit the text into, by breaking lines
@@ -861,7 +862,9 @@ public class OptionsDoclet implements Doclet {
   public String optionsToJavadoc(int padding, int refillWidth) {
     StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
-    for (String line : optionsToHtml(refillWidth - padding - 2).lines().toList()) {
+    // A comment terminator can come from a string: an @Option description or a default value.
+    String html = optionsToHtml(refillWidth - padding - 2).replace("*/", "*&#47;");
+    for (String line : html.lines().toList()) {
       StringBuilder bb = new StringBuilder();
       bb.append(paddingStr);
       if (line.isBlank()) {

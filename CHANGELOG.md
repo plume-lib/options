@@ -18,6 +18,8 @@
 - If the Javadoc of an option contains only block tags, `OptionsDoclet` outputs
   the description in the `@Option` annotation, as it already did for an option
   without Javadoc.
+- With `-format javadoc`, `OptionsDoclet` outputs `*&#47;` in place of `*/`, which
+  would end the enclosing Javadoc comment.
 
 ## 3.0.0 (2026-08-05)
 

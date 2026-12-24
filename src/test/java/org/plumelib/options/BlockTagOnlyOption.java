@@ -1,6 +1,6 @@
 package org.plumelib.options;
 
-/** An input to {@link OptionsDoclet}: an option whose Javadoc comment has only a block tag. */
+/** An input to {@link OptionsDoclet}: each option's Javadoc comment has only a block tag. */
 public final class BlockTagOnlyOption {
 
   /** Do not instantiate. */
@@ -13,4 +13,10 @@ public final class BlockTagOnlyOption {
    */
   @Option("Set the timeout (> 0)")
   public static int timeout = 5;
+
+  /**
+   * @see String
+   */
+  @Option("Read each file that matches a glob such as src/**/*.java")
+  public static String glob = "test/**/*.java";
 }
