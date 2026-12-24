@@ -1150,7 +1150,10 @@ public class OptionsDoclet implements Doclet {
     protected Void defaultAction(DocTree node, StringBuilder sb) {
       // The default action does not recurse.  It needs to be overridden for any DocTree whose
       // elements should be investigated (which is most of them!).
-      sb.append(node.toString());
+      String text = node.toString();
+      // The text of a Markdown comment is a RawTextTree rather than a TextTree.  This compares the
+      // kind's name because RawTextTree and DocTree.Kind.MARKDOWN do not exist before JDK 23.
+      sb.append(node.getKind().name().equals("MARKDOWN") ? escapeAtSigns(text) : text);
       return null;
     }
 
@@ -1254,6 +1257,10 @@ public class OptionsDoclet implements Doclet {
         inRemovedLink = true;
         return null;
       }
+      if (node.getName().toString().equalsIgnoreCase("a")) {
+        // HTML does not permit nested links, so the omitted link has no end tag.
+        inRemovedLink = false;
+      }
       return defaultAction(node, sb);
     }
 
@@ -1287,13 +1294,23 @@ public class OptionsDoclet implements Doclet {
       return null;
     }
 
-    // Escape an at sign that starts the text or a line of the text.  The text might be the label of
-    // a link that starts a line.  If the output is put in a Javadoc comment, then Javadoc would
-    // parse an unescaped at sign there as the start of a block tag.
     @Override
     public Void visitText(TextTree node, StringBuilder sb) {
-      sb.append(node.getBody().replaceAll("(?m)^([ \\t]*)@", "$1&#64;"));
+      sb.append(escapeAtSigns(node.getBody()));
       return null;
+    }
+
+    /**
+     * Returns {@code text}, but with an HTML entity in place of each at sign that starts {@code
+     * text} or a line of it. The text might be the label of a link that starts a line. If the
+     * output is put in a Javadoc comment, then Javadoc would parse an unescaped at sign there as
+     * the start of a block tag.
+     *
+     * @param text text from a Javadoc comment
+     * @return {@code text}, with at signs that start a line escaped
+     */
+    private static String escapeAtSigns(String text) {
+      return text.replaceAll("(?m)^([ \\t]*)@", "$1&#64;");
     }
 
     // public Void visitThrows(ThrowsTree node, StringBuilder sb)

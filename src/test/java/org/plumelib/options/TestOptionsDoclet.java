@@ -23,6 +23,8 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledForJreRange;
+import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Tests the OptionsDoclet class. */
@@ -221,17 +223,47 @@ public class TestOptionsDoclet {
   @Test
   public void testAtSignInLinkLabel() throws IOException {
     Assertions.assertEquals(
-        "First line\n&#64;Foo is next to a@b.\n<pre>{@code\n@Override\nvoid m()}</pre>",
+        "First line\n&#64;Foo is next to a@b.\n<pre>{@code int i;\n@Override\nvoid m()}</pre>",
         toHtml(
             """
             /**
              * First line
              * {@linkplain #A @Foo} is next to a@b.
-             * <pre>{@code
+             * <pre>{@code int i;
              * @Override
              * void m()}</pre>
              */\
             """));
+  }
+
+  /**
+   * Tests that the HTML escapes an at sign that starts the label of a link in a Markdown comment.
+   * JDK 22 and earlier do not support Markdown comments.
+   */
+  @Test
+  @EnabledForJreRange(min = JRE.JAVA_23)
+  public void testAtSignInMarkdownLinkLabel() throws IOException {
+    Assertions.assertEquals(
+        "First line\n&#64;Foo is next to a@b.",
+        toHtml(
+            """
+            /// First line
+            /// {@linkplain #A @Foo} is next to a@b.\
+            """));
+  }
+
+  /**
+   * Tests that removing a same-page link that has no end tag retains the end tag of a later link.
+   */
+  @Test
+  public void testRemoveUnclosedSamePageLink() throws IOException {
+    for (String samePageLink : List.of("<a href=\"#RED\">", "<a href=\"#RED\"/>")) {
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(
+              parse("/** " + samePageLink + "red, <a href=\"https://e.com/\">site</a>. */"), html);
+      Assertions.assertEquals("red, <a href=\"https://e.com/\">site</a>.", html.toString());
+    }
   }
 
   /**
