@@ -36,13 +36,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: ['21', '25', '27-ea']
+        java: ['21', '25', '27']
         include:
           - java: '21'
             javaMajor: '21'
           - java: '25'
             javaMajor: '25'
-          - java: '27-ea'
+          - java: '27'
             javaMajor: '27'
 
     steps:
@@ -51,16 +51,23 @@ jobs:
           fetch-depth: 1
           show-progress: false
           persist-credentials: false
-      - name: Set up JDK
+      - name: Set up the JDK that runs the tests
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          # "setup-java" makes the last version listed the default JAVA_HOME, so Gradle itself runs
-          # under Java 21 no matter which version this job tests.  When "matrix.java" is 21, the
-          # list names 21 twice, which "setup-java" tolerates.
-          java-version: |
-            ${{ matrix.java }}
-            21
+          java-version: ${{ matrix.java }}
+          check-latest: true
+          # Adoptium sometimes uploads the signature of an early-access JDK minutes after the JDK
+          # itself.  For an early-access JDK, this value is the empty string, which makes
+          # "setup-java" warn, rather than fail, if it cannot verify the signature.
+          verify-signature: ${{ !endsWith(matrix.java, '-ea') || '' }}
+      # The last JDK that "setup-java" installs is the default JAVA_HOME, so Gradle itself runs
+      # under Java 21 no matter which version this job tests.
+      - name: Set up the JDK that runs Gradle
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
           check-latest: true
           cache: 'gradle'
           verify-signature: true
