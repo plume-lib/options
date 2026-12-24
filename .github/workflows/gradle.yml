@@ -23,6 +23,7 @@ jobs:
           java-version: '25'
           check-latest: true
           cache: 'gradle'
+          verify-signature: true
       - name: Clone plume-scripts
         run: git clone --depth 1 -q https://github.com/plume-lib/plume-scripts.git "${{ runner.temp }}/plume-scripts"
       - name: ./gradlew spotlessCheck
@@ -62,6 +63,7 @@ jobs:
             21
           check-latest: true
           cache: 'gradle'
+          verify-signature: true
       - name: Show the Java versions
         run: |
           echo 'JVM that runs Gradle:'
