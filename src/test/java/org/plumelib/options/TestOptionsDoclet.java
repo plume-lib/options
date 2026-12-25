@@ -7,6 +7,8 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
@@ -14,6 +16,9 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Tests the OptionsDoclet class. */
 public class TestOptionsDoclet {
@@ -66,6 +71,36 @@ public class TestOptionsDoclet {
     return OptionsDoclet.docCommentToJavadoc(parse(comment));
   }
 
+  /**
+   * Returns the result of running {@link OptionsDoclet} on {@link BlockTagOnlyOption}.
+   *
+   * @param format the output format: "javadoc" or "html"
+   * @param dir an existing directory, in which this method creates a file
+   * @return the output of the doclet
+   * @throws IOException if there is trouble reading or writing a file
+   */
+  private static String runDoclet(String format, Path dir) throws IOException {
+    Path outFile = dir.resolve("options." + format);
+    int exitStatus =
+        ToolProvider.getSystemDocumentationTool()
+            .run(
+                null,
+                null,
+                null,
+                "-quiet",
+                "-doclet",
+                OptionsDoclet.class.getName(),
+                "-docletpath",
+                System.getProperty("java.class.path"),
+                "-format",
+                format,
+                "-outfile",
+                outFile.toString(),
+                "src/test/java/org/plumelib/options/BlockTagOnlyOption.java");
+    Assertions.assertEquals(0, exitStatus);
+    return Files.readString(outFile);
+  }
+
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */
   @Test
   public void testCommonIndentation() throws IOException {
@@ -95,11 +130,11 @@ public class TestOptionsDoclet {
             """));
   }
 
-  /** Tests that the Javadoc text omits common indentation, even if the comment has a block tag. */
+  /** Tests that the Javadoc text omits common indentation and block tags. */
   @Test
   public void testJavadocBlockTags() throws IOException {
     Assertions.assertEquals(
-        "First line\n<ul>\n  <li>{@code item}\n</ul>\n@see String\n@since 1.0,\nor earlier",
+        "First line\n<ul>\n  <li>{@code item}\n</ul>",
         toJavadoc(
             """
             /**
@@ -113,7 +148,32 @@ public class TestOptionsDoclet {
              *     or earlier
              */\
             """));
-    Assertions.assertEquals("@see String", toJavadoc("/** @see String */"));
+    Assertions.assertEquals("", toJavadoc("/** @see String */"));
+  }
+
+  /**
+   * Tests that the description in {@code @Option} documents an option whose Javadoc comment has
+   * only a block tag.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"javadoc", "html"})
+  public void testBlockTagOnly(String format, @TempDir Path dir) throws IOException {
+    String output = runDoclet(format, dir);
+    Assertions.assertTrue(output.contains("Set the timeout (&gt; 0) [default: 5]"), () -> output);
+  }
+
+  /**
+   * Tests that the Javadoc output does not contain a comment terminator, even if the description in
+   * {@code @Option} and the default value do.
+   */
+  @Test
+  public void testCommentTerminator(@TempDir Path dir) throws IOException {
+    String output = runDoclet("javadoc", dir);
+    Assertions.assertFalse(output.contains("*/"), () -> output);
+    // Escaping a comment terminator lengthens it, but does not make a line too long.
+    Assertions.assertTrue(output.lines().allMatch(line -> line.length() <= 99), () -> output);
+    Assertions.assertTrue(output.contains("src/**&#47;*.java [default: "), () -> output);
+    Assertions.assertTrue(output.contains("test/**&#47;*.java]"), () -> output);
   }
 
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
