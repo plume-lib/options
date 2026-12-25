@@ -267,6 +267,27 @@ public class TestOptionsDoclet {
   }
 
   /**
+   * Tests that a same-page link is removed even if its URL contains HTML entities or starts with
+   * whitespace, and that other links are retained.
+   */
+  @Test
+  public void testRemoveSamePageLinkNormalizesUrl() throws IOException {
+    for (String url : List.of("#RED", "&#35;RED", "&#x23;RED", "&num;RED", " #RED", "&#32;#RED")) {
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(parse("/** See <a href=\"" + url + "\">red</a>. */"), html);
+      Assertions.assertEquals("See red.", html.toString(), url);
+    }
+    for (String url : List.of("https://e.com/#RED", "https://e.com/&#35;RED", "Other.html#RED")) {
+      String text = "See <a href=\"" + url + "\">red</a>.";
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(parse("/** " + text + " */"), html);
+      Assertions.assertEquals(text, html.toString(), url);
+    }
+  }
+
+  /**
    * Tests that {@link OptionsDoclet#docCommentToHtml} retains a link to an anchor on the same page,
    * because the anchor might be in the output of the doclet.
    */

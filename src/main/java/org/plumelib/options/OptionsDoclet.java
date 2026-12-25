@@ -1279,10 +1279,18 @@ public class OptionsDoclet implements Doclet {
         if (dt instanceof AttributeTree attribute
             && attribute.getName().toString().equalsIgnoreCase("href")) {
           List<? extends DocTree> value = attribute.getValue();
-          return value != null
-              && !value.isEmpty()
-              && value.get(0) instanceof TextTree text
-              && text.getBody().startsWith("#");
+          if (value == null) {
+            return false;
+          }
+          // The value contains multiple DocTrees if it contains an HTML entity.
+          StringBuilder href = new StringBuilder();
+          for (DocTree valuePart : value) {
+            href.append(valuePart);
+          }
+          // `unescapeHtml4()` does not handle "&num;", which is new in HTML 5.
+          String url = StringEscapeUtils.unescapeHtml4(href.toString().replace("&num;", "#"));
+          // Like a browser, `trim()` ignores leading spaces and control characters.
+          return url.trim().startsWith("#");
         }
       }
       return false;
