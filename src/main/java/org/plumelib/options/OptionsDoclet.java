@@ -36,6 +36,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -98,16 +100,16 @@ import org.plumelib.reflection.Signatures;
  *       may not be used at the same time as the <span style="white-space: nowrap;">{@code
  *       -outfile}</span> option.
  *   <li><b>-format</b> <i>format</i> This option sets the output format of this doclet. Currently,
- *       the following values for <i>format</i> are supported:
+ *       the following values for <i>format</i> are supported. For each value, the output omits each
+ *       block tag, such as {@code @see} or {@code @since}, in the Javadoc of an option.
  *       <ul>
  *         <li><b>javadoc</b> When this format is specified, the output of this doclet is formatted
  *             as a Javadoc comment, with "*" at the beginning of each line and (when used with the
  *             <span style="white-space: nowrap;">{@code -docfile}</span> option) using appropriate
- *             indentation. Inline {@code @link} and {@code @see} tags in the Javadoc input are left
- *             untouched.
- *         <li><b>html</b> This format outputs HTML for general-purpose use, meaning inline
- *             {@code @link} and {@code @see} tags in the Javadoc input are suitably replaced by
- *             HTML links. This is the default output format and need not be specified explicitly.
+ *             indentation. Each inline {@code @link} tag in the Javadoc input is left untouched.
+ *         <li><b>html</b> This format outputs HTML for general-purpose use, meaning each inline
+ *             {@code @link} tag in the Javadoc input is suitably replaced by HTML. This is the
+ *             default output format and need not be specified explicitly.
  *       </ul>
  *   <li><b>-classdoc</b> When specified, the output of this doclet includes the class documentation
  *       of the first class specified on the command-line.
@@ -175,6 +177,14 @@ public class OptionsDoclet implements Doclet {
 
   /** The system-specific line separator. */
   private static final String LINE_SEPARATOR = System.lineSeparator();
+
+  /**
+   * Matches a token that helps to determine the extent of a block: a start tag or an end tag of a
+   * {@code <ul>} or {@code <pre>}, the beginning of an inline {@code {@code}} or {@code {@literal}}
+   * Javadoc tag, or a curly brace.
+   */
+  private static final Pattern BLOCK_TOKEN =
+      Pattern.compile("</?(?i:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -734,19 +744,19 @@ public class OptionsDoclet implements Doclet {
         for (VariableElement fd : fields(optDoc)) {
           if (nameWithUnderscores.equals(
               Options.fieldNameToOptionName(fd.getSimpleName().toString()))) {
-            // If Javadoc for field is unavailable, then use the @Option
-            // description in the documentation.
             DocCommentTree fieldComment = docTrees.getDocCommentTree(fd);
+            String jdoc;
             if (fieldComment == null) {
-              // oi.description is a string rather than a Javadoc (HTML) comment so we
-              // must escape it.
-              oi.jdoc = StringEscapeUtils.escapeHtml4(oi.description);
+              jdoc = "";
             } else if (formatJavadoc) {
-              // TODO: Need to remove tags from this text?
-              oi.jdoc = docCommentToJavadoc(fieldComment);
+              jdoc = docCommentToJavadoc(fieldComment);
             } else {
-              oi.jdoc = docCommentToHtml(fieldComment);
+              jdoc = docCommentToHtml(fieldComment);
             }
+            // If the field has no main description (it has no Javadoc comment, or its Javadoc
+            // comment has only block tags), then use the @Option description.  It is a string
+            // rather than a Javadoc (HTML) comment, so escape it.
+            oi.jdoc = jdoc.isBlank() ? StringEscapeUtils.escapeHtml4(oi.description) : jdoc;
             break;
           }
         }
@@ -802,7 +812,8 @@ public class OptionsDoclet implements Doclet {
   /**
    * Returns the HTML documentation for the underlying Options instance.
    *
-   * @param refillWidth the number of columns to fit the text into, by breaking lines
+   * @param refillWidth the number of columns to fit the text into, by breaking lines; if it is not
+   *     positive, this method does not refill the text
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToHtml(int refillWidth) {
@@ -830,7 +841,11 @@ public class OptionsDoclet implements Doclet {
                 + gi.name.replace(" ", "-").replace("/", "-")
                 + "\">"
                 + gi.name;
-        b.add(refill(ogroupHeader, 6, 2, refillWidth));
+        if (refillWidth <= 0) {
+          b.add(ogroupHeader);
+        } else {
+          b.add(refill(escapeCommentTerminators(ogroupHeader), 6, 2, refillWidth));
+        }
         b.add("      <ul>");
         b.add(optionListToHtml(gi.optionList, 12, 8, refillWidth));
         b.add("      </ul>");
@@ -852,7 +867,8 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Returns the HTML documentation for the underlying Options instance, formatted as a Javadoc
-   * comment.
+   * comment. In the output, an HTML entity replaces the slash of each comment terminator, so that
+   * the output does not end the Javadoc comment that contains it.
    *
    * @param padding the number of leading spaces to add in the Javadoc output, before "* "
    * @param refillWidth the number of columns to fit the text into, by breaking lines
@@ -861,7 +877,9 @@ public class OptionsDoclet implements Doclet {
   public String optionsToJavadoc(int padding, int refillWidth) {
     StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
-    for (String line : optionsToHtml(refillWidth - padding - 2).lines().toList()) {
+    // `optionsToHtml` escapes the text that it refills.  This call escapes the rest of the text.
+    String html = escapeCommentTerminators(optionsToHtml(refillWidth - padding - 2));
+    for (String line : html.lines().toList()) {
       StringBuilder bb = new StringBuilder();
       bb.append(paddingStr);
       if (line.isBlank()) {
@@ -873,6 +891,20 @@ public class OptionsDoclet implements Doclet {
     }
 
     return b.toString();
+  }
+
+  /**
+   * Returns {@code html}, with an HTML entity in place of the slash of each comment terminator. A
+   * comment terminator can come from a string, such as an {@code @Option} description or a default
+   * value.
+   *
+   * <p>Call this before refilling text, because it lengthens the text.
+   *
+   * @param html HTML text
+   * @return {@code html}, without comment terminators
+   */
+  private static String escapeCommentTerminators(String html) {
+    return html.replace("*/", "*&#47;");
   }
 
   /**
@@ -902,68 +934,135 @@ public class OptionsDoclet implements Doclet {
       if (refillWidth <= 0) {
         b.add(bb);
       } else {
-        b.add(refill(bb.toString(), padding, firstLinePadding, refillWidth));
+        String escaped = escapeCommentTerminators(bb.toString());
+        b.add(refill(escaped, padding, firstLinePadding, refillWidth));
       }
     }
     return b.toString();
   }
 
   /**
-   * Refill the string so that each line is {@code refillWidth} characters long.
+   * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
+   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block; only indents
+   * each of its lines by {@code padding}. Starts a new line before and after each such block.
+   * Ignores a tag that is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
    *
    * @param in the string to refill
    * @param padding each line, other than the first, starts with this many spaces
    * @param firstLinePadding the first line starts with this many spaces
-   * @param refillWidth the maximum width of each line in the output, including the padding
-   * @return a string in which no more than {@code refillWidth} characters appear between any two
-   *     end-of-line character sequences
+   * @param refillWidth the maximum width of each refilled line in the output, including the
+   *     padding; if it is not positive, this method returns {@code in}
+   * @return {@code in}, refilled
    */
-  @SuppressWarnings("PMD.AvoidReassigningParameters")
-  private String refill(String in, int padding, int firstLinePadding, int refillWidth) {
+  @SuppressWarnings("index:argument") // each index is 0 or comes from a match within `in`
+  /*package*/ static String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
     }
 
-    // suffix is text *not* to refill.
-    String suffix = null;
-    int ulPos = in.indexOf(LINE_SEPARATOR + "<ul>" + LINE_SEPARATOR);
-    if (ulPos != -1) {
-      @SuppressWarnings(
-          "index:argument") // https://github.com/panacekcz/checker-framework/issues/23
-      String suffixTemp = in.substring(ulPos + LINE_SEPARATOR.length());
-      suffix = suffixTemp;
-      in = in.substring(0, ulPos);
+    StringJoiner result = new StringJoiner(LINE_SEPARATOR);
+    // The index in `in` of the start of the current text or block, which is not yet in `result`.
+    int start = 0;
+    int textPadding = firstLinePadding;
+    // The number of <ul> and <pre> elements that contain the current token.  It is 0 within text.
+    int blockDepth = 0;
+    // The number of unclosed curly braces, starting from that of an inline @code or @literal tag.
+    // It is 0 outside such a tag.
+    int literalDepth = 0;
+    Matcher matcher = BLOCK_TOKEN.matcher(in);
+    while (matcher.find()) {
+      String token = matcher.group();
+      if (literalDepth > 0) {
+        if (token.startsWith("{")) {
+          literalDepth++;
+        } else if (token.equals("}")) {
+          literalDepth--;
+        }
+      } else if (token.startsWith("{@")) {
+        literalDepth = 1;
+      } else if (token.startsWith("</")) {
+        if (blockDepth > 0) {
+          blockDepth--;
+          if (blockDepth == 0) {
+            indentLines(in.substring(start, matcher.end()), padding, result);
+            start = matcher.end();
+            textPadding = padding;
+          }
+        }
+      } else if (token.startsWith("<")) {
+        if (blockDepth > 0) {
+          blockDepth++;
+        } else {
+          int lineStart = Math.max(start, in.lastIndexOf('\n', matcher.start()) + 1);
+          // If the start tag is the first text on its line, retain its indentation.
+          int blockStart =
+              in.substring(lineStart, matcher.start()).isBlank() ? lineStart : matcher.start();
+          refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
+          start = blockStart;
+          blockDepth = 1;
+        }
+      }
+    }
+    String rest = in.substring(start);
+    if (blockDepth > 0) {
+      // The block has no end tag.
+      indentLines(rest, padding, result);
+    } else {
+      refillText(rest, padding, textPadding, refillWidth, result);
+    }
+    return result.toString();
+  }
+
+  /**
+   * Adds each line of {@code block} to {@code result}, indented by {@code padding}.
+   *
+   * @param block the text to indent
+   * @param padding the number of spaces to add at the beginning of each line
+   * @param result the lines of output, to which this method adds
+   */
+  private static void indentLines(String block, int padding, StringJoiner result) {
+    String paddingStr = StringUtils.repeat(" ", padding);
+    block.lines().forEach(line -> result.add(paddingStr + line));
+  }
+
+  /**
+   * Refills {@code text} so that each line is at most {@code refillWidth} characters long, and adds
+   * each resulting line to {@code result}. Does not break a line before a word that starts with
+   * "@". Does nothing if {@code text} is blank.
+   *
+   * @param text the text to refill
+   * @param padding each line, other than the first, starts with this many spaces
+   * @param firstLinePadding the first line starts with this many spaces
+   * @param refillWidth the maximum width of each line, including the padding; a line that contains
+   *     a longer word can exceed it
+   * @param result the lines of output, to which this method adds
+   */
+  private static void refillText(
+      String text, int padding, int firstLinePadding, int refillWidth, StringJoiner result) {
+    if (text.isBlank()) {
+      return;
     }
 
-    String compressedSpaces = in.replaceAll("[ \n\r]+", " ");
+    String compressedSpaces = text.strip().replaceAll("[ \n\r]+", " ");
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
-    if (compressedSpaces.startsWith(" ")) {
-      compressedSpaces = compressedSpaces.substring(1);
-    }
-    String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
     String paddingStr = StringUtils.repeat(" ", padding);
-    StringJoiner multiLine = new StringJoiner(LINE_SEPARATOR);
-    while (oneLine.length() > refillWidth) {
-      int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
-      if (breakLoc == -1) {
-        break;
+    StringBuilder line = new StringBuilder(StringUtils.repeat(" ", firstLinePadding));
+    // The text to put before the next word.  It is empty if `line` contains no words.
+    String separator = "";
+    // Do not split before "@", because Javadoc treats "@" at the start of a line as a block tag.
+    for (String word : compressedSpaces.split(" (?!@)", -1)) {
+      if (!separator.isEmpty() && line.length() + 1 + word.length() > refillWidth) {
+        result.add(line);
+        line.setLength(0);
+        line.append(paddingStr);
+        separator = "";
       }
-      String firstPart = oneLine.substring(0, breakLoc);
-      if (firstPart.isBlank()) {
-        break;
-      }
-      multiLine.add(firstPart);
-      oneLine = paddingStr + oneLine.substring(breakLoc + 1);
+      line.append(separator).append(word);
+      separator = " ";
     }
-    multiLine.add(oneLine);
-    if (suffix != null) {
-      for (String line : suffix.lines().toList()) {
-        multiLine.add(paddingStr + line);
-      }
-    }
-    return multiLine.toString();
+    result.add(line);
   }
 
   /**
@@ -1024,11 +1123,12 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Replace the @link tags and block @see tags in a Javadoc comment with HTML.
+   * Returns the main description of a Javadoc comment, with each inline @link tag replaced by HTML.
+   * The output omits each block tag.
    *
    * <p>Currently, the output is non-hyperlinked HTML. This keeps most of the information in the
-   * comment while still being presentable. Ideally, @link/@see tags would be converted to HTML
-   * links that point to actual documentation.
+   * comment while still being presentable. Ideally, each @link tag would be converted to an HTML
+   * link that points to actual documentation.
    *
    * <p>The output omits the indentation that is common to every line after the first.
    *
@@ -1047,31 +1147,23 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Returns the text of {@code docCommentTree}, including its inline tags and block tags.
+   * Returns the main description of {@code docCommentTree}, including its inline tags.
    *
-   * <p>The output omits the indentation that is common to every line after the first of the main
-   * description. Likewise, it omits the indentation that is common to every line after the first of
-   * each block tag.
+   * <p>The output omits each block tag, because the output becomes part of the main description of
+   * another Javadoc comment. A block tag there would end that main description.
+   *
+   * <p>The output omits the indentation that is common to every line after the first.
    *
    * @param docCommentTree a Javadoc comment
-   * @return the text of {@code docCommentTree}, without the comment delimiters and the asterisks
+   * @return the main description of {@code docCommentTree}, without the comment delimiters and the
+   *     asterisks
    */
   /*package*/ static String docCommentToJavadoc(DocCommentTree docCommentTree) {
-    StringBuilder body = new StringBuilder();
+    StringBuilder result = new StringBuilder();
     for (DocTree dt : docCommentTree.getFullBody()) {
-      body.append(dt);
+      result.append(dt);
     }
-
-    // Strip each part separately.  DocCommentTree.toString() starts each block tag in column 0, so
-    // the common indentation of its result is 0 if the comment contains a block tag.
-    StringJoiner result = new StringJoiner("\n");
-    if (body.length() != 0) {
-      result.add(stripCommonIndentation(body.toString()));
-    }
-    for (DocTree blockTag : docCommentTree.getBlockTags()) {
-      result.add(stripCommonIndentation(blockTag.toString()));
-    }
-    return result.toString();
+    return stripCommonIndentation(result.toString());
   }
 
   /**

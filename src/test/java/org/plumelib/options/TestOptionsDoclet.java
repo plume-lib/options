@@ -7,6 +7,8 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
@@ -14,6 +16,9 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Tests the OptionsDoclet class. */
 public class TestOptionsDoclet {
@@ -66,6 +71,36 @@ public class TestOptionsDoclet {
     return OptionsDoclet.docCommentToJavadoc(parse(comment));
   }
 
+  /**
+   * Returns the result of running {@link OptionsDoclet} on {@link BlockTagOnlyOption}.
+   *
+   * @param format the output format: "javadoc" or "html"
+   * @param dir an existing directory, in which this method creates a file
+   * @return the output of the doclet
+   * @throws IOException if there is trouble reading or writing a file
+   */
+  private static String runDoclet(String format, Path dir) throws IOException {
+    Path outFile = dir.resolve("options." + format);
+    int exitStatus =
+        ToolProvider.getSystemDocumentationTool()
+            .run(
+                null,
+                null,
+                null,
+                "-quiet",
+                "-doclet",
+                OptionsDoclet.class.getName(),
+                "-docletpath",
+                System.getProperty("java.class.path"),
+                "-format",
+                format,
+                "-outfile",
+                outFile.toString(),
+                "src/test/java/org/plumelib/options/BlockTagOnlyOption.java");
+    Assertions.assertEquals(0, exitStatus);
+    return Files.readString(outFile);
+  }
+
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */
   @Test
   public void testCommonIndentation() throws IOException {
@@ -95,11 +130,11 @@ public class TestOptionsDoclet {
             """));
   }
 
-  /** Tests that the Javadoc text omits common indentation, even if the comment has a block tag. */
+  /** Tests that the Javadoc text omits common indentation and block tags. */
   @Test
   public void testJavadocBlockTags() throws IOException {
     Assertions.assertEquals(
-        "First line\n<ul>\n  <li>{@code item}\n</ul>\n@see String\n@since 1.0,\nor earlier",
+        "First line\n<ul>\n  <li>{@code item}\n</ul>",
         toJavadoc(
             """
             /**
@@ -113,7 +148,356 @@ public class TestOptionsDoclet {
              *     or earlier
              */\
             """));
-    Assertions.assertEquals("@see String", toJavadoc("/** @see String */"));
+    Assertions.assertEquals("", toJavadoc("/** @see String */"));
+  }
+
+  /**
+   * Tests that the description in {@code @Option} documents an option whose Javadoc comment has
+   * only a block tag.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"javadoc", "html"})
+  public void testBlockTagOnly(String format, @TempDir Path dir) throws IOException {
+    String output = runDoclet(format, dir);
+    Assertions.assertTrue(output.contains("Set the timeout (&gt; 0) [default: 5]"), () -> output);
+  }
+
+  /**
+   * Tests that the Javadoc output does not contain a comment terminator, even if the description in
+   * {@code @Option} and the default value do.
+   */
+  @Test
+  public void testCommentTerminator(@TempDir Path dir) throws IOException {
+    String output = runDoclet("javadoc", dir);
+    Assertions.assertFalse(output.contains("*/"), () -> output);
+    // Escaping a comment terminator lengthens it, but does not make a line too long.
+    Assertions.assertTrue(output.lines().allMatch(line -> line.length() <= 99), () -> output);
+    Assertions.assertTrue(output.contains("src/**&#47;*.java [default: "), () -> output);
+    Assertions.assertTrue(output.contains("test/**&#47;*.java]"), () -> output);
+  }
+
+  /** Tests that {@code refill} wraps the text after a list, but does not change the list. */
+  @Test
+  public void testRefillAfterList() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>An option whose description is",
+            "    long enough to wrap.",
+            "    <ul>",
+            "      <li>outer item that is too long to fit",
+            "        <ul>",
+            "          <li>inner item",
+            "        </ul>",
+            "    </ul>",
+            "    This text follows the list, and it",
+            "    is long enough to wrap. [default: A]",
+            "    <ul>",
+            "      <li><b>A</b>",
+            "    </ul>"),
+        OptionsDoclet.refill(
+                """
+                <li>An option whose description is long enough to wrap.
+                <ul>
+                  <li>outer item that is too long to fit
+                    <ul>
+                      <li>inner item
+                    </ul>
+                </ul>
+
+                This text follows the list, and it is long
+                enough to wrap. [default: A]
+                <ul>
+                  <li><b>A</b>
+                </ul>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} does not change preformatted text that follows a list. */
+  @Test
+  public void testRefillPreformattedText() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul>
+                <pre>
+                  outer
+                    inner
+                </pre>
+                More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} recognizes a block whose start tag has attributes or is indented. */
+  @Test
+  public void testRefillBlockStartTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre class=\"language-java\">",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text.",
+            "      <pre>",
+            "        outer",
+            "          inner",
+            "      </pre>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre class="language-java">
+                  outer
+                    inner
+                </pre>
+                More
+                text.
+                  <pre>
+                    outer
+                      inner
+                  </pre>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} wraps text that is on the same line as the end tag of a block. */
+  @Test
+  public void testRefillAfterEndTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    [default: a value that is long",
+            "    enough to wrap]",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul> [default: a value that is long enough to wrap]
+                <ul>
+                  <li>item
+                </ul><pre>
+                  outer
+                    inner
+                </pre> More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} ignores a tag that is within an inline literal. */
+  @Test
+  public void testRefillTagInLiteral() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre>{@code",
+            "    if (b) {",
+            "      end = \"</ul></pre>\";",
+            "    }",
+            "    start = \"<ul>\";",
+            "    }</pre>",
+            "    Text {@literal <ul> </ul>} more text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre>{@code
+                if (b) {
+                  end = "</ul></pre>";
+                }
+                start = "<ul>";
+                }</pre>
+                Text {@literal
+                <ul>
+                </ul>} more
+                text.
+                """,
+                4,
+                2,
+                60)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} recognizes a block whose start tag follows text on the same line. */
+  @Test
+  public void testRefillBlockAfterText() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text. Example:",
+            "    <pre>",
+            "      outer",
+            "        inner",
+            "    </pre>",
+            "    <p>",
+            "    <pre>",
+            "    code",
+            "    </pre>",
+            "    Values:",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                Example: <pre>
+                  outer
+                    inner
+                </pre>
+                <p><pre>
+                code
+                </pre>
+                Values: <ul>
+                  <li>item
+                </ul>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} recognizes a block whose tags are uppercase. */
+  @Test
+  public void testRefillUppercaseTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <UL>",
+            "      <LI>item",
+            "    </UL>",
+            "    <PRE>",
+            "      outer",
+            "        inner",
+            "    </PRE>",
+            "    More text."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <UL>
+                  <LI>item
+                </UL>
+                <PRE>
+                  outer
+                    inner
+                </PRE>
+                More
+                text.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} wraps the text that follows a word that is too long for a line. */
+  @Test
+  public void testRefillLongWord() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>See",
+            "    https://example.com/a/very/long/path/name",
+            "    for more information about this",
+            "    option.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    https://example.com/a/very/long/path/name",
+            "    https://example.com/another/long/path"),
+        OptionsDoclet.refill(
+                """
+                <li>See https://example.com/a/very/long/path/name
+                for more information about this option.
+                <ul>
+                  <li>item
+                </ul>
+                https://example.com/a/very/long/path/name
+                https://example.com/another/long/path
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} does not start a line with a word that starts with an at sign. */
+  @Test
+  public void testRefillAtSign() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    Issue a warning about each",
+            "    redundant @Nullable annotation.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    The annotation is written as",
+            "    {@code @NonNull}."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul>
+                Issue a warning about each redundant @Nullable annotation.
+                <ul>
+                  <li>item
+                </ul>
+                The annotation is written as {@code @NonNull}.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
   }
 
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
