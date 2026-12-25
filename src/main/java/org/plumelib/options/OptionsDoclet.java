@@ -10,11 +10,18 @@ package org.plumelib.options;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.sun.source.doctree.AttributeTree;
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.EndElementTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
+import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.doctree.SeeTree;
+import com.sun.source.doctree.StartElementTree;
+import com.sun.source.doctree.SummaryTree;
+import com.sun.source.doctree.TextTree;
+import com.sun.source.doctree.ValueTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.SimpleDocTreeVisitor;
 import io.github.classgraph.ClassGraph;
@@ -759,7 +766,8 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Initializes {@link Options.OptionInfo#enumJdoc} for the given {@code OptionInfo}: creates a
-   * mapping from enum constants to their Javadoc.
+   * mapping from the name of each enum constant to the main description of its Javadoc, or to the
+   * empty string if the constant has no Javadoc.
    *
    * @param oi the enum option whose Javadoc to read
    */
@@ -788,11 +796,10 @@ public class OptionsDoclet implements Doclet {
     for (String name : oi.enumJdoc.keySet()) {
       for (VariableElement fd : enumConstants(enumDoc)) {
         if (fd.getSimpleName().toString().equals(name)) {
-          if (formatJavadoc) {
-            oi.enumJdoc.put(name, fd.toString());
-          } else {
-            oi.enumJdoc.put(name, docCommentToHtml(docTrees.getDocCommentTree(fd)));
-          }
+          // Use docCommentToHtml even if formatJavadoc is true.  The output is a list item in the
+          // comment of a different class.  There, a block tag would end the main description, and
+          // a relative reference such as "#RED" would refer to the wrong class.
+          oi.enumJdoc.put(name, docCommentToHtml(docTrees.getDocCommentTree(fd), true));
           break;
         }
       }
@@ -1036,13 +1043,27 @@ public class OptionsDoclet implements Doclet {
    * @return HTML version of doc
    */
   public static String docCommentToHtml(@Nullable DocCommentTree docCommentTree) {
+    return docCommentToHtml(docCommentTree, false);
+  }
+
+  /**
+   * Replace the @link tags and block @see tags in a Javadoc comment with HTML. This method is like
+   * {@link #docCommentToHtml(DocCommentTree)}, but it can also remove same-page links.
+   *
+   * @param docCommentTree a Javadoc comment to convert to HTML
+   * @param removeSamePageLinks if true, replace each HTML link to an anchor on the same page, such
+   *     as {@code <a href="#RED">red</a>}, by the content of the link
+   * @return HTML version of {@code docCommentTree}
+   */
+  private static String docCommentToHtml(
+      @Nullable DocCommentTree docCommentTree, boolean removeSamePageLinks) {
     if (docCommentTree == null) {
       return "";
     }
 
     StringBuilder result = new StringBuilder();
 
-    new DocCommentToHtmlVisitor().visitDocComment(docCommentTree, result);
+    new DocCommentToHtmlVisitor(removeSamePageLinks).visitDocComment(docCommentTree, result);
     return stripCommonIndentation(result.toString());
   }
 
@@ -1105,16 +1126,34 @@ public class OptionsDoclet implements Doclet {
   /*package*/ static class DocCommentToHtmlVisitor
       extends SimpleDocTreeVisitor<Void, StringBuilder> {
 
-    /** Create a new DocCommentToHtmlVisitor. */
-    public DocCommentToHtmlVisitor() {
+    /**
+     * If true, replace each HTML link to an anchor on the same page, such as {@code <a
+     * href="#RED">red</a>}, by the content of the link.
+     */
+    private final boolean removeSamePageLinks;
+
+    /** True while visiting the content of a link whose start tag this visitor omitted. */
+    private boolean inRemovedLink = false;
+
+    /**
+     * Creates a new DocCommentToHtmlVisitor.
+     *
+     * @param removeSamePageLinks if true, replace each HTML link to an anchor on the same page by
+     *     the content of the link
+     */
+    public DocCommentToHtmlVisitor(boolean removeSamePageLinks) {
       super();
+      this.removeSamePageLinks = removeSamePageLinks;
     }
 
     @Override
     protected Void defaultAction(DocTree node, StringBuilder sb) {
       // The default action does not recurse.  It needs to be overridden for any DocTree whose
       // elements should be investigated (which is most of them!).
-      sb.append(node.toString());
+      String text = node.toString();
+      // The text of a Markdown comment is a RawTextTree rather than a TextTree.  This compares the
+      // kind's name because RawTextTree and DocTree.Kind.MARKDOWN do not exist before JDK 23.
+      sb.append(node.getKind().name().equals("MARKDOWN") ? escapeAtSigns(text) : text);
       return null;
     }
 
@@ -1145,7 +1184,16 @@ public class OptionsDoclet implements Doclet {
 
     // public Void visitDocRoot(DocRootTree node, StringBuilder sb)
     // public Void visitDocType(DocTypeTree node, StringBuilder sb)
-    // public Void visitEndElement(EndElementTree node, StringBuilder sb)
+
+    @Override
+    public Void visitEndElement(EndElementTree node, StringBuilder sb) {
+      if (inRemovedLink && node.getName().toString().equalsIgnoreCase("a")) {
+        inRemovedLink = false;
+        return null;
+      }
+      return defaultAction(node, sb);
+    }
+
     // public Void visitEntity(EntityTree node, StringBuilder sb)
     // public Void visitErroneous(ErroneousTree node, StringBuilder sb)
     // public Void visitHidden(HiddenTree node, StringBuilder sb)
@@ -1170,7 +1218,8 @@ public class OptionsDoclet implements Doclet {
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
       sb.append("{@code ");
-      visitText(node.getBody(), sb);
+      // Do not call visitText, because Javadoc does not interpret entities within {@code ...}.
+      sb.append(node.getBody().getBody());
       sb.append('}');
       return null;
     }
@@ -1201,14 +1250,96 @@ public class OptionsDoclet implements Doclet {
     // public Void visitSerialData(SerialDataTree node, StringBuilder sb)
     // public Void visitSerialField(SerialFieldTree node, StringBuilder sb)
     // public Void visitSince(SinceTree node, StringBuilder sb)
-    // public Void visitStartElement(StartElementTree node, StringBuilder sb)
-    // public Void visitSummary(SummaryTree node, StringBuilder sb)
-    // public Void visitText(TextTree node, StringBuilder sb)
+
+    @Override
+    public Void visitStartElement(StartElementTree node, StringBuilder sb) {
+      if (removeSamePageLinks && isSamePageLink(node)) {
+        inRemovedLink = true;
+        return null;
+      }
+      if (node.getName().toString().equalsIgnoreCase("a")) {
+        // HTML does not permit nested links, so the omitted link has no end tag.
+        inRemovedLink = false;
+      }
+      return defaultAction(node, sb);
+    }
+
+    /**
+     * Returns true if {@code node} starts a link to an anchor on the same page, such as {@code <a
+     * href="#RED">}.
+     *
+     * @param node the start tag of an HTML element
+     * @return true if {@code node} starts a link to an anchor on the same page
+     */
+    private static boolean isSamePageLink(StartElementTree node) {
+      if (!node.getName().toString().equalsIgnoreCase("a")) {
+        return false;
+      }
+      for (DocTree dt : node.getAttributes()) {
+        if (dt instanceof AttributeTree attribute
+            && attribute.getName().toString().equalsIgnoreCase("href")) {
+          List<? extends DocTree> value = attribute.getValue();
+          if (value == null) {
+            return false;
+          }
+          // The value contains multiple DocTrees if it contains an HTML entity.
+          StringBuilder href = new StringBuilder();
+          for (DocTree valuePart : value) {
+            href.append(valuePart);
+          }
+          // `unescapeHtml4()` does not handle "&num;", which is new in HTML 5.
+          String url = StringEscapeUtils.unescapeHtml4(href.toString().replace("&num;", "#"));
+          // Like a browser, `trim()` ignores leading spaces and control characters.
+          return url.trim().startsWith("#");
+        }
+      }
+      return false;
+    }
+
+    @Override
+    public Void visitSummary(SummaryTree node, StringBuilder sb) {
+      visitList(node.getSummary(), sb);
+      return null;
+    }
+
+    @Override
+    public Void visitText(TextTree node, StringBuilder sb) {
+      sb.append(escapeAtSigns(node.getBody()));
+      return null;
+    }
+
+    /**
+     * Returns {@code text}, but with an HTML entity in place of each at sign that starts {@code
+     * text} or a line of it. The text might be the label of a link that starts a line. If the
+     * output is put in a Javadoc comment, then Javadoc would parse an unescaped at sign there as
+     * the start of a block tag.
+     *
+     * @param text text from a Javadoc comment
+     * @return {@code text}, with at signs that start a line escaped
+     */
+    private static String escapeAtSigns(String text) {
+      return text.replaceAll("(?m)^([ \\t]*)@", "$1&#64;");
+    }
+
     // public Void visitThrows(ThrowsTree node, StringBuilder sb)
     // public Void visitUnknownBlockTag(UnknownBlockTagTree node, StringBuilder sb)
     // public Void visitUnknownInlineTag(UnknownInlineTagTree node, StringBuilder sb)
     // public Void visitUses(UsesTree node, StringBuilder sb)
-    // public Void visitValue(ValueTree node, StringBuilder sb)
+
+    // Output the reference rather than the tag, because the reference might be relative to a class
+    // other than the one whose documentation contains the output.
+    @Override
+    public Void visitValue(ValueTree node, StringBuilder sb) {
+      ReferenceTree reference = node.getReference();
+      if (reference == null) {
+        return defaultAction(node, sb);
+      }
+      sb.append("{@code ");
+      sb.append(reference.getSignature());
+      sb.append('}');
+      return null;
+    }
+
     // public Void visitVersion(VersionTree node, StringBuilder sb)
 
   }

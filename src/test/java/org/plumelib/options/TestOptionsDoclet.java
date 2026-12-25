@@ -1,19 +1,31 @@
 package org.plumelib.options;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
+import javax.tools.DiagnosticCollector;
+import javax.tools.DocumentationTool;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledForJreRange;
+import org.junit.jupiter.api.condition.JRE;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Tests the OptionsDoclet class. */
 public class TestOptionsDoclet {
@@ -64,6 +76,61 @@ public class TestOptionsDoclet {
    */
   private static String toJavadoc(String comment) throws IOException {
     return OptionsDoclet.docCommentToJavadoc(parse(comment));
+  }
+
+  /**
+   * Tests that, with {@code -format javadoc}, the output contains the Javadoc of each enum
+   * constant, without block tags, Javadoc links, or links to an anchor on the same page. A block
+   * tag would end the main description of the comment that contains the output, and that comment
+   * might not be in the scope of a link's reference.
+   *
+   * @param tempDir a temporary directory
+   * @throws IOException if there is trouble reading or writing a file
+   */
+  @Test
+  public void testJavadocEnumConstants(@TempDir Path tempDir) throws IOException {
+    Path outFile = tempDir.resolve("options.txt");
+    DocumentationTool javadoc = ToolProvider.getSystemDocumentationTool();
+    StringWriter javadocOutput = new StringWriter();
+    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    try (StandardJavaFileManager fileManager =
+        javadoc.getStandardFileManager(diagnostics, Locale.ROOT, UTF_8)) {
+      List<String> options =
+          List.of(
+              "-classpath",
+              System.getProperty("java.class.path"),
+              "-format",
+              "javadoc",
+              "-outfile",
+              outFile.toString());
+      boolean success =
+          javadoc
+              .getTask(
+                  javadocOutput,
+                  fileManager,
+                  diagnostics,
+                  OptionsDoclet.class,
+                  options,
+                  fileManager.getJavaFileObjects(
+                      Path.of("src/test/java/org/plumelib/options/ClassWithDocumentedEnum.java")))
+              .call();
+      Assertions.assertTrue(success, () -> javadocOutput + "\n" + diagnostics.getDiagnostics());
+    }
+    Assertions.assertEquals(
+        List.of(
+            "* <ul>",
+            "*   <li id=\"option:color\"><b>--color=</b><i>enum</i>. The color of the output. [default: RED]",
+            "*       <ul>",
+            "*         <li><b>RED</b> The color of a tomato that is not unripe.",
+            "*         <li><b>GREEN</b> The color of grass.",
+            "*",
+            "*       <p>Also the color of leaves, but not of a <em>ripe</em> tomato.",
+            "*",
+            "*       <p>See <a href=\"https://example.com/\">an example</a>.",
+            "*         <li><b>BLUE</b>",
+            "*       </ul>",
+            "* </ul>"),
+        Files.readAllLines(outFile));
   }
 
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */
@@ -131,6 +198,103 @@ public class TestOptionsDoclet {
              * </pre>
              */\
             """));
+  }
+
+  /** Tests that the HTML contains the converted content of a {@code @summary} tag. */
+  @Test
+  public void testSummaryTag() throws IOException {
+    Assertions.assertEquals(
+        "The opposite of {@code #GREEN}. More text.",
+        toHtml("/** {@summary The opposite of {@link #GREEN}.} More text. */"));
+  }
+
+  /** Tests that the HTML contains the reference of a {@code @value} tag, but not the tag. */
+  @Test
+  public void testValueTag() throws IOException {
+    Assertions.assertEquals(
+        "At most {@code #LIMIT} entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
+  }
+
+  /**
+   * Tests that the HTML escapes an at sign that starts the label of a link, because Javadoc would
+   * parse an at sign that starts a line as the start of a block tag. An at sign within a {@code
+   * @code} tag must not be escaped, because Javadoc does not interpret entities there.
+   */
+  @Test
+  public void testAtSignInLinkLabel() throws IOException {
+    Assertions.assertEquals(
+        "First line\n&#64;Foo is next to a@b.\n<pre>{@code int i;\n@Override\nvoid m()}</pre>",
+        toHtml(
+            """
+            /**
+             * First line
+             * {@linkplain #A @Foo} is next to a@b.
+             * <pre>{@code int i;
+             * @Override
+             * void m()}</pre>
+             */\
+            """));
+  }
+
+  /**
+   * Tests that the HTML escapes an at sign that starts the label of a link in a Markdown comment.
+   * JDK 22 and earlier do not support Markdown comments.
+   */
+  @Test
+  @EnabledForJreRange(min = JRE.JAVA_23)
+  public void testAtSignInMarkdownLinkLabel() throws IOException {
+    Assertions.assertEquals(
+        "First line\n&#64;Foo is next to a@b.",
+        toHtml(
+            """
+            /// First line
+            /// {@linkplain #A @Foo} is next to a@b.\
+            """));
+  }
+
+  /**
+   * Tests that removing a same-page link that has no end tag retains the end tag of a later link.
+   */
+  @Test
+  public void testRemoveUnclosedSamePageLink() throws IOException {
+    for (String samePageLink : List.of("<a href=\"#RED\">", "<a href=\"#RED\"/>")) {
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(
+              parse("/** " + samePageLink + "red, <a href=\"https://e.com/\">site</a>. */"), html);
+      Assertions.assertEquals("red, <a href=\"https://e.com/\">site</a>.", html.toString());
+    }
+  }
+
+  /**
+   * Tests that a same-page link is removed even if its URL contains HTML entities or starts with
+   * whitespace, and that other links are retained.
+   */
+  @Test
+  public void testRemoveSamePageLinkNormalizesUrl() throws IOException {
+    for (String url : List.of("#RED", "&#35;RED", "&#x23;RED", "&num;RED", " #RED", "&#32;#RED")) {
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(parse("/** See <a href=\"" + url + "\">red</a>. */"), html);
+      Assertions.assertEquals("See red.", html.toString(), url);
+    }
+    for (String url : List.of("https://e.com/#RED", "https://e.com/&#35;RED", "Other.html#RED")) {
+      String text = "See <a href=\"" + url + "\">red</a>.";
+      StringBuilder html = new StringBuilder();
+      new OptionsDoclet.DocCommentToHtmlVisitor(true)
+          .visitDocComment(parse("/** " + text + " */"), html);
+      Assertions.assertEquals(text, html.toString(), url);
+    }
+  }
+
+  /**
+   * Tests that {@link OptionsDoclet#docCommentToHtml} retains a link to an anchor on the same page,
+   * because the anchor might be in the output of the doclet.
+   */
+  @Test
+  public void testSamePageAnchor() throws IOException {
+    String text = "See <a href=\"#option:color\">the color option</a>.";
+    Assertions.assertEquals(text, toHtml("/** " + text + " */"));
   }
 
   /** Tests a comment that contains only one line. */
