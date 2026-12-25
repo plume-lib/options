@@ -100,16 +100,16 @@ import org.plumelib.reflection.Signatures;
  *       may not be used at the same time as the <span style="white-space: nowrap;">{@code
  *       -outfile}</span> option.
  *   <li><b>-format</b> <i>format</i> This option sets the output format of this doclet. Currently,
- *       the following values for <i>format</i> are supported:
+ *       the following values for <i>format</i> are supported. For each value, the output omits each
+ *       block tag, such as {@code @see} or {@code @since}, in the Javadoc of an option.
  *       <ul>
  *         <li><b>javadoc</b> When this format is specified, the output of this doclet is formatted
  *             as a Javadoc comment, with "*" at the beginning of each line and (when used with the
  *             <span style="white-space: nowrap;">{@code -docfile}</span> option) using appropriate
- *             indentation. Inline {@code @link} and {@code @see} tags in the Javadoc input are left
- *             untouched.
- *         <li><b>html</b> This format outputs HTML for general-purpose use, meaning inline
- *             {@code @link} and {@code @see} tags in the Javadoc input are suitably replaced by
- *             HTML links. This is the default output format and need not be specified explicitly.
+ *             indentation. Each inline {@code @link} tag in the Javadoc input is left untouched.
+ *         <li><b>html</b> This format outputs HTML for general-purpose use, meaning each inline
+ *             {@code @link} tag in the Javadoc input is suitably replaced by HTML. This is the
+ *             default output format and need not be specified explicitly.
  *       </ul>
  *   <li><b>-classdoc</b> When specified, the output of this doclet includes the class documentation
  *       of the first class specified on the command-line.
@@ -744,19 +744,19 @@ public class OptionsDoclet implements Doclet {
         for (VariableElement fd : fields(optDoc)) {
           if (nameWithUnderscores.equals(
               Options.fieldNameToOptionName(fd.getSimpleName().toString()))) {
-            // If Javadoc for field is unavailable, then use the @Option
-            // description in the documentation.
             DocCommentTree fieldComment = docTrees.getDocCommentTree(fd);
+            String jdoc;
             if (fieldComment == null) {
-              // oi.description is a string rather than a Javadoc (HTML) comment so we
-              // must escape it.
-              oi.jdoc = StringEscapeUtils.escapeHtml4(oi.description);
+              jdoc = "";
             } else if (formatJavadoc) {
-              // TODO: Need to remove tags from this text?
-              oi.jdoc = docCommentToJavadoc(fieldComment);
+              jdoc = docCommentToJavadoc(fieldComment);
             } else {
-              oi.jdoc = docCommentToHtml(fieldComment);
+              jdoc = docCommentToHtml(fieldComment);
             }
+            // If the field has no main description (it has no Javadoc comment, or its Javadoc
+            // comment has only block tags), then use the @Option description.  It is a string
+            // rather than a Javadoc (HTML) comment, so escape it.
+            oi.jdoc = jdoc.isBlank() ? StringEscapeUtils.escapeHtml4(oi.description) : jdoc;
             break;
           }
         }
@@ -862,7 +862,8 @@ public class OptionsDoclet implements Doclet {
 
   /**
    * Returns the HTML documentation for the underlying Options instance, formatted as a Javadoc
-   * comment.
+   * comment. In the output, an HTML entity replaces the slash of each comment terminator, so that
+   * the output does not end the Javadoc comment that contains it.
    *
    * @param padding the number of leading spaces to add in the Javadoc output, before "* "
    * @param refillWidth the number of columns to fit the text into, by breaking lines
@@ -871,7 +872,9 @@ public class OptionsDoclet implements Doclet {
   public String optionsToJavadoc(int padding, int refillWidth) {
     StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
-    for (String line : optionsToHtml(refillWidth - padding - 2).lines().toList()) {
+    // A comment terminator can come from a string: an @Option description or a default value.
+    String html = optionsToHtml(refillWidth - padding - 2).replace("*/", "*&#47;");
+    for (String line : html.lines().toList()) {
       StringBuilder bb = new StringBuilder();
       bb.append(paddingStr);
       if (line.isBlank()) {
@@ -1100,11 +1103,12 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Replace the @link tags and block @see tags in a Javadoc comment with HTML.
+   * Returns the main description of a Javadoc comment, with each inline @link tag replaced by HTML.
+   * The output omits each block tag.
    *
    * <p>Currently, the output is non-hyperlinked HTML. This keeps most of the information in the
-   * comment while still being presentable. Ideally, @link/@see tags would be converted to HTML
-   * links that point to actual documentation.
+   * comment while still being presentable. Ideally, each @link tag would be converted to an HTML
+   * link that points to actual documentation.
    *
    * <p>The output omits the indentation that is common to every line after the first.
    *
@@ -1123,31 +1127,23 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Returns the text of {@code docCommentTree}, including its inline tags and block tags.
+   * Returns the main description of {@code docCommentTree}, including its inline tags.
    *
-   * <p>The output omits the indentation that is common to every line after the first of the main
-   * description. Likewise, it omits the indentation that is common to every line after the first of
-   * each block tag.
+   * <p>The output omits each block tag, because the output becomes part of the main description of
+   * another Javadoc comment. A block tag there would end that main description.
+   *
+   * <p>The output omits the indentation that is common to every line after the first.
    *
    * @param docCommentTree a Javadoc comment
-   * @return the text of {@code docCommentTree}, without the comment delimiters and the asterisks
+   * @return the main description of {@code docCommentTree}, without the comment delimiters and the
+   *     asterisks
    */
   /*package*/ static String docCommentToJavadoc(DocCommentTree docCommentTree) {
-    StringBuilder body = new StringBuilder();
+    StringBuilder result = new StringBuilder();
     for (DocTree dt : docCommentTree.getFullBody()) {
-      body.append(dt);
+      result.append(dt);
     }
-
-    // Strip each part separately.  DocCommentTree.toString() starts each block tag in column 0, so
-    // the common indentation of its result is 0 if the comment contains a block tag.
-    StringJoiner result = new StringJoiner("\n");
-    if (body.length() != 0) {
-      result.add(stripCommonIndentation(body.toString()));
-    }
-    for (DocTree blockTag : docCommentTree.getBlockTags()) {
-      result.add(stripCommonIndentation(blockTag.toString()));
-    }
-    return result.toString();
+    return stripCommonIndentation(result.toString());
   }
 
   /**
