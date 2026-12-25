@@ -170,6 +170,8 @@ public class TestOptionsDoclet {
   public void testCommentTerminator(@TempDir Path dir) throws IOException {
     String output = runDoclet("javadoc", dir);
     Assertions.assertFalse(output.contains("*/"), () -> output);
+    // Escaping a comment terminator lengthens it, but does not make a line too long.
+    Assertions.assertTrue(output.lines().allMatch(line -> line.length() <= 99), () -> output);
     Assertions.assertTrue(output.contains("src/**&#47;*.java [default: "), () -> output);
     Assertions.assertTrue(output.contains("test/**&#47;*.java]"), () -> output);
   }

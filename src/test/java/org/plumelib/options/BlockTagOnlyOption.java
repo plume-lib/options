@@ -19,4 +19,12 @@ public final class BlockTagOnlyOption {
    */
   @Option("Read each file that matches a glob such as src/**/*.java")
   public static String glob = "test/**/*.java";
+
+  /**
+   * @see String
+   */
+  @Option(
+      "Permit comment terminators such as"
+          + " */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */ */")
+  public static int terminators = 0;
 }
