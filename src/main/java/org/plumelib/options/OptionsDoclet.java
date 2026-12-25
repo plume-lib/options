@@ -802,7 +802,8 @@ public class OptionsDoclet implements Doclet {
   /**
    * Returns the HTML documentation for the underlying Options instance.
    *
-   * @param refillWidth the number of columns to fit the text into, by breaking lines
+   * @param refillWidth the number of columns to fit the text into, by breaking lines; if it is not
+   *     positive, this method does not refill the text
    * @return the HTML documentation for the underlying Options instance
    */
   public String optionsToHtml(int refillWidth) {
@@ -830,7 +831,11 @@ public class OptionsDoclet implements Doclet {
                 + gi.name.replace(" ", "-").replace("/", "-")
                 + "\">"
                 + gi.name;
-        b.add(refill(ogroupHeader, 6, 2, refillWidth));
+        if (refillWidth <= 0) {
+          b.add(ogroupHeader);
+        } else {
+          b.add(refill(escapeCommentTerminators(ogroupHeader), 6, 2, refillWidth));
+        }
         b.add("      <ul>");
         b.add(optionListToHtml(gi.optionList, 12, 8, refillWidth));
         b.add("      </ul>");
@@ -862,8 +867,8 @@ public class OptionsDoclet implements Doclet {
   public String optionsToJavadoc(int padding, int refillWidth) {
     StringJoiner b = new StringJoiner(LINE_SEPARATOR);
     String paddingStr = StringUtils.repeat(' ', padding);
-    // A comment terminator can come from a string: an @Option description or a default value.
-    String html = optionsToHtml(refillWidth - padding - 2).replace("*/", "*&#47;");
+    // `optionsToHtml` escapes the text that it refills.  This call escapes the rest of the text.
+    String html = escapeCommentTerminators(optionsToHtml(refillWidth - padding - 2));
     for (String line : html.lines().toList()) {
       StringBuilder bb = new StringBuilder();
       bb.append(paddingStr);
@@ -876,6 +881,20 @@ public class OptionsDoclet implements Doclet {
     }
 
     return b.toString();
+  }
+
+  /**
+   * Returns {@code html}, with an HTML entity in place of the slash of each comment terminator. A
+   * comment terminator can come from a string, such as an {@code @Option} description or a default
+   * value.
+   *
+   * <p>Call this before refilling text, because it lengthens the text.
+   *
+   * @param html HTML text
+   * @return {@code html}, without comment terminators
+   */
+  private static String escapeCommentTerminators(String html) {
+    return html.replace("*/", "*&#47;");
   }
 
   /**
@@ -905,7 +924,8 @@ public class OptionsDoclet implements Doclet {
       if (refillWidth <= 0) {
         b.add(bb);
       } else {
-        b.add(refill(bb.toString(), padding, firstLinePadding, refillWidth));
+        String escaped = escapeCommentTerminators(bb.toString());
+        b.add(refill(escaped, padding, firstLinePadding, refillWidth));
       }
     }
     return b.toString();
