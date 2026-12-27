@@ -1028,7 +1028,8 @@ public class OptionsDoclet implements Doclet {
   /**
    * Refills {@code text} so that each line is at most {@code refillWidth} characters long, and adds
    * each resulting line to {@code result}. Does not break a line before a word that starts with
-   * "@". Does nothing if {@code text} is blank.
+   * "@". If {@code text} itself starts with "@", replaces that character by an HTML entity. Does
+   * nothing if {@code text} is blank.
    *
    * @param text the text to refill
    * @param padding each line, other than the first, starts with this many spaces
@@ -1047,11 +1048,16 @@ public class OptionsDoclet implements Doclet {
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
+    // Javadoc treats "@" at the start of a line as a block tag.  The text after a block starts a
+    // new line, even if it was on the same line as the end tag of the block.
+    if (compressedSpaces.startsWith("@")) {
+      compressedSpaces = "&#64;" + compressedSpaces.substring(1);
+    }
     String paddingStr = StringUtils.repeat(" ", padding);
     StringBuilder line = new StringBuilder(StringUtils.repeat(" ", firstLinePadding));
     // The text to put before the next word.  It is empty if `line` contains no words.
     String separator = "";
-    // Do not split before "@", because Javadoc treats "@" at the start of a line as a block tag.
+    // Do not split before "@", for the same reason.
     for (String word : compressedSpaces.split(" (?!@)", -1)) {
       if (!separator.isEmpty() && line.length() + 1 + word.length() > refillWidth) {
         result.add(line);

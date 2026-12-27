@@ -500,6 +500,38 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /** Tests that {@code refill} escapes an at sign that starts the text after a block. */
+  @Test
+  public void testRefillAtSignAfterBlock() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <ul>",
+            "      <li>item",
+            "    </ul>",
+            "    &#64;Nullable values are allowed,",
+            "    but not @NonNull ones.",
+            "    <pre>",
+            "    code",
+            "    </pre>",
+            "    &#64;Nullable values are allowed."),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <ul>
+                  <li>item
+                </ul> @Nullable values are allowed, but not @NonNull ones.
+                <pre>
+                code
+                </pre> @Nullable values are allowed.
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {
