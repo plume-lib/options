@@ -437,6 +437,55 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /**
+   * Tests that {@code refill} retains the alignment of preformatted text that starts on the same
+   * line as the {@code <pre>} tag.
+   */
+  @Test
+  public void testRefillTextAfterPreTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre>",
+            "    outer",
+            "      inner",
+            "    outer2</pre>",
+            "    <PRE class=\"language-java\">",
+            "    {@code outer",
+            "      inner}</PRE>",
+            "    <ul>",
+            "      <li><pre>",
+            "    outer",
+            "      inner</pre>",
+            "    </ul>",
+            "    <pre>one line</pre>",
+            "    <pre><code>",
+            "    outer",
+            "    </code></pre>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre>outer
+                  inner
+                outer2</pre>
+                <PRE class="language-java">{@code outer
+                  inner}</PRE>
+                <ul>
+                  <li><pre>outer
+                  inner</pre>
+                </ul>
+                <pre>one line</pre>
+                <pre><code>
+                outer
+                </code></pre>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
   /** Tests that {@code refill} recognizes a block whose tags are uppercase. */
   @Test
   public void testRefillUppercaseTag() {

@@ -203,6 +203,15 @@ public class OptionsDoclet implements Doclet {
   private static final Pattern BLOCK_TOKEN =
       Pattern.compile("</?(?i:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
 
+  /**
+   * Matches the rest of a line that contains a {@code <pre>} tag, starting after the tag, if the
+   * line contains the first line of multi-line preformatted text. Does not match if the rest of the
+   * line contains only spaces, HTML tags, and the start of an inline Javadoc tag, or if it contains
+   * {@code </pre>}.
+   */
+  private static final Pattern TEXT_AFTER_PRE_TAG =
+      Pattern.compile("(?!.*</(?i:pre)\\b)(?:<[^>\n]*>|\\{@\\w+|\\h)*+.+\\R");
+
   /** How to use the Options doclet. */
   private static final String USAGE =
       String.join(
@@ -961,7 +970,9 @@ public class OptionsDoclet implements Doclet {
   /**
    * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
    * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block; only indents
-   * each of its lines by {@code padding}. Starts a new line before and after each such block.
+   * each of its lines by {@code padding}. Starts a new line before and after each such block. Also
+   * starts a new line after a {@code <pre>} tag that is followed by the first line of multi-line
+   * text, so that each line of the text has the same padding. A browser ignores that line break.
    * Ignores a tag that is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
    *
    * @param in the string to refill
@@ -1017,6 +1028,11 @@ public class OptionsDoclet implements Doclet {
           refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
           start = blockStart;
           blockDepth = 1;
+        }
+        if (token.regionMatches(true, 0, "<pre", 0, 4)
+            && TEXT_AFTER_PRE_TAG.matcher(in).region(matcher.end(), in.length()).lookingAt()) {
+          indentLines(in.substring(start, matcher.end()), padding, result);
+          start = matcher.end();
         }
       }
     }
