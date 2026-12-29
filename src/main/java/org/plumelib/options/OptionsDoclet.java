@@ -1088,7 +1088,8 @@ public class OptionsDoclet implements Doclet {
    * line: the space that follows the asterisk. If the JDK already removed that space, and every
    * line after the first is indented relative to the first line, then this method removes one space
    * too many. It cannot avoid doing so, because {@code text} does not indicate what the JDK
-   * removed.
+   * removed. Under JDK 24 and earlier, if the comment indents its text by more than one space, then
+   * the extra spaces remain on each line after the first.
    *
    * @param text all or part of the text of a Javadoc comment, without the comment delimiters and
    *     the asterisks
