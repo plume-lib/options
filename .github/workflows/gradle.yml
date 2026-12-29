@@ -2,6 +2,9 @@ name: Java CI with Gradle
 
 "on": [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
 
   # Formatting does not depend on the Java version, so Spotless runs in this single job rather than
