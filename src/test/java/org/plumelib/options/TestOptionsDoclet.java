@@ -618,6 +618,47 @@ public class TestOptionsDoclet {
             .toList());
   }
 
+  /** Tests that {@code refill} escapes an at sign that directly follows a {@code <pre>} tag. */
+  @Test
+  public void testRefillAtSignAfterPreTag() {
+    Assertions.assertEquals(
+        List.of(
+            "  <li>Text.",
+            "    <pre>",
+            "    &#64;Override",
+            "    void m() {}</pre>",
+            "    <ul>",
+            "      <li><pre>",
+            "     &#64;Override",
+            "    void m() {}</pre>",
+            "    </ul>"),
+        OptionsDoclet.refill(
+                """
+                <li>Text.
+                <pre>@Override
+                void m() {}</pre>
+                <ul>
+                  <li><pre> @Override
+                void m() {}</pre>
+                </ul>
+                """,
+                4,
+                2,
+                40)
+            .lines()
+            .toList());
+  }
+
+  /** Tests that {@code refill} does not break a line before an at sign that follows a tab. */
+  @Test
+  public void testRefillAtSignAfterTab() {
+    Assertions.assertEquals(
+        List.of("  Text that nearly fills the", "    line @NonNull more text."),
+        OptionsDoclet.refill("Text that nearly fills the line \t@NonNull more text.", 4, 2, 36)
+            .lines()
+            .toList());
+  }
+
   /** Tests that the HTML retains indentation that is relative to other lines of the comment. */
   @Test
   public void testRelativeIndentation() throws IOException {

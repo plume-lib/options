@@ -1047,7 +1047,8 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Adds each line of {@code block} to {@code result}, indented by {@code padding}.
+   * Adds each line of {@code block} to {@code result}, indented by {@code padding}. If {@code
+   * block} starts with "@", possibly after spaces, replaces that character by an HTML entity.
    *
    * @param block the text to indent
    * @param padding the number of spaces to add at the beginning of each line
@@ -1055,7 +1056,18 @@ public class OptionsDoclet implements Doclet {
    */
   private static void indentLines(String block, int padding, StringJoiner result) {
     String paddingStr = StringUtils.repeat(" ", padding);
-    block.lines().forEach(line -> result.add(paddingStr + line));
+    escapeInitialAtSign(block).lines().forEach(line -> result.add(paddingStr + line));
+  }
+
+  /**
+   * Returns {@code text}, but with an HTML entity in place of an at sign that starts {@code text},
+   * possibly after spaces. Javadoc treats an at sign at the start of a line as a block tag.
+   *
+   * @param text text that will start a line of a Javadoc comment
+   * @return {@code text}, with an initial at sign escaped
+   */
+  private static String escapeInitialAtSign(String text) {
+    return text.replaceFirst("^(\\h*)@", "$1&#64;");
   }
 
   /**
@@ -1077,20 +1089,18 @@ public class OptionsDoclet implements Doclet {
       return;
     }
 
-    String compressedSpaces = text.strip().replaceAll("[ \n\r]+", " ");
+    String compressedSpaces = text.strip().replaceAll("[ \t\n\r]+", " ");
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
-    // Javadoc treats "@" at the start of a line as a block tag.  The text after a block starts a
-    // new line, even if it was on the same line as the end tag of the block.
-    if (compressedSpaces.startsWith("@")) {
-      compressedSpaces = "&#64;" + compressedSpaces.substring(1);
-    }
+    // The text after a block starts a new line, even if it was on the same line as the end tag of
+    // the block.
+    compressedSpaces = escapeInitialAtSign(compressedSpaces);
     String paddingStr = StringUtils.repeat(" ", padding);
     StringBuilder line = new StringBuilder(StringUtils.repeat(" ", firstLinePadding));
     // The text to put before the next word.  It is empty if `line` contains no words.
     String separator = "";
-    // Do not split before "@", for the same reason.
+    // Do not split before "@", because Javadoc treats "@" at the start of a line as a block tag.
     for (String word : compressedSpaces.split(" (?!@)", -1)) {
       if (!separator.isEmpty() && line.length() + 1 + word.length() > refillWidth) {
         result.add(line);
