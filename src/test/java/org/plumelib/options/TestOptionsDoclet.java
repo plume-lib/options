@@ -1,25 +1,19 @@
 package org.plumelib.options;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
-import java.io.StringWriter;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import javax.tools.DiagnosticCollector;
-import javax.tools.DocumentationTool;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
-import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -81,31 +75,37 @@ public class TestOptionsDoclet {
   }
 
   /**
-   * Returns the result of running {@link OptionsDoclet} on {@link BlockTagOnlyOption}.
+   * Returns the result of running {@link OptionsDoclet} on {@code clazz}.
    *
+   * @param clazz a top-level class in the same package as this class
    * @param format the output format: "javadoc" or "html"
    * @param dir an existing directory, in which this method creates a file
+   * @param extraOptions additional command-line options for the doclet, such as "-classdoc"
    * @return the output of the doclet
    * @throws IOException if there is trouble reading or writing a file
    */
-  private static String runDoclet(String format, Path dir) throws IOException {
+  private static String runDoclet(Class<?> clazz, String format, Path dir, String... extraOptions)
+      throws IOException {
     Path outFile = dir.resolve("options." + format);
-    int exitStatus =
-        ToolProvider.getSystemDocumentationTool()
-            .run(
-                null,
-                null,
-                null,
+    List<String> args =
+        new ArrayList<>(
+            List.of(
                 "-quiet",
                 "-doclet",
                 OptionsDoclet.class.getName(),
                 "-docletpath",
                 System.getProperty("java.class.path"),
+                "-classpath",
+                System.getProperty("java.class.path"),
                 "-format",
                 format,
                 "-outfile",
-                outFile.toString(),
-                "src/test/java/org/plumelib/options/BlockTagOnlyOption.java");
+                outFile.toString()));
+    args.addAll(List.of(extraOptions));
+    args.add("src/test/java/org/plumelib/options/" + clazz.getSimpleName() + ".java");
+    int exitStatus =
+        ToolProvider.getSystemDocumentationTool()
+            .run(null, null, null, args.toArray(new String[0]));
     Assertions.assertEquals(0, exitStatus);
     return Files.readString(outFile);
   }
@@ -121,33 +121,6 @@ public class TestOptionsDoclet {
    */
   @Test
   public void testJavadocEnumConstants(@TempDir Path tempDir) throws IOException {
-    Path outFile = tempDir.resolve("options.txt");
-    DocumentationTool javadoc = ToolProvider.getSystemDocumentationTool();
-    StringWriter javadocOutput = new StringWriter();
-    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-    try (StandardJavaFileManager fileManager =
-        javadoc.getStandardFileManager(diagnostics, Locale.ROOT, UTF_8)) {
-      List<String> options =
-          List.of(
-              "-classpath",
-              System.getProperty("java.class.path"),
-              "-format",
-              "javadoc",
-              "-outfile",
-              outFile.toString());
-      boolean success =
-          javadoc
-              .getTask(
-                  javadocOutput,
-                  fileManager,
-                  diagnostics,
-                  OptionsDoclet.class,
-                  options,
-                  fileManager.getJavaFileObjects(
-                      Path.of("src/test/java/org/plumelib/options/ClassWithDocumentedEnum.java")))
-              .call();
-      Assertions.assertTrue(success, () -> javadocOutput + "\n" + diagnostics.getDiagnostics());
-    }
     Assertions.assertEquals(
         List.of(
             "* <ul>",
@@ -162,7 +135,7 @@ public class TestOptionsDoclet {
             "*         <li><b>BLUE</b>",
             "*       </ul>",
             "* </ul>"),
-        Files.readAllLines(outFile));
+        runDoclet(ClassWithDocumentedEnum.class, "javadoc", tempDir).lines().toList());
   }
 
   /** Tests that the HTML omits the space that follows the asterisk on each line of a comment. */
@@ -222,7 +195,7 @@ public class TestOptionsDoclet {
   @ParameterizedTest
   @ValueSource(strings = {"javadoc", "html"})
   public void testBlockTagOnly(String format, @TempDir Path dir) throws IOException {
-    String output = runDoclet(format, dir);
+    String output = runDoclet(BlockTagOnlyOption.class, format, dir);
     Assertions.assertTrue(output.contains("Set the timeout (&gt; 0) [default: 5]"), () -> output);
   }
 
@@ -232,7 +205,7 @@ public class TestOptionsDoclet {
    */
   @Test
   public void testCommentTerminator(@TempDir Path dir) throws IOException {
-    String output = runDoclet("javadoc", dir);
+    String output = runDoclet(BlockTagOnlyOption.class, "javadoc", dir);
     Assertions.assertFalse(output.contains("*/"), () -> output);
     // Escaping a comment terminator lengthens it, but does not make a line too long.
     Assertions.assertTrue(output.lines().allMatch(line -> line.length() <= 99), () -> output);
@@ -270,6 +243,29 @@ public class TestOptionsDoclet {
   public void testValueTag() throws IOException {
     Assertions.assertEquals(
         "At most <code>#LIMIT</code> entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
+  }
+
+  /**
+   * Tests that the output contains the value of the constant to which a {@code @value} tag refers,
+   * or the reference if the field is not a constant.
+   *
+   * @param format the output format: "javadoc" or "html"
+   * @param dir a temporary directory
+   * @throws IOException if there is trouble reading or writing a file
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"javadoc", "html"})
+  public void testValueTagOfConstant(String format, @TempDir Path dir) throws IOException {
+    String output = runDoclet(ClassWithValueTag.class, format, dir, "-classdoc");
+    for (String expected :
+        List.of(
+            "Qualified: 5.",
+            "Relative: &quot;&lt;a&#64;b&gt;&quot;.",
+            "Variable: <code>#variable</code>.",
+            "Formatted: <code>#LIMIT</code>.",
+            "</b> Enum constant: 7.")) {
+      Assertions.assertTrue(output.contains(expected), () -> expected + " not in: " + output);
+    }
   }
 
   /**
@@ -326,7 +322,8 @@ public class TestOptionsDoclet {
 
   /**
    * Tests that a same-page link is removed even if its URL contains HTML entities or starts with
-   * whitespace, and that other links are retained.
+   * whitespace, and that other links are retained. A link to the documentation of an option or of
+   * an option group is retained, because that documentation is in the output of the doclet.
    */
   @Test
   public void testRemoveSamePageLinkNormalizesUrl() throws IOException {
@@ -336,7 +333,14 @@ public class TestOptionsDoclet {
           .visitDocComment(parse("/** See <a href=\"" + url + "\">red</a>. */"), html);
       Assertions.assertEquals("See red.", html.toString(), url);
     }
-    for (String url : List.of("https://e.com/#RED", "https://e.com/&#35;RED", "Other.html#RED")) {
+    for (String url :
+        List.of(
+            "https://e.com/#RED",
+            "https://e.com/&#35;RED",
+            "Other.html#RED",
+            "#option:color",
+            "&#35;option:color",
+            "#optiongroup:Colors")) {
       String text = "See <a href=\"" + url + "\">red</a>.";
       StringBuilder html = new StringBuilder();
       new OptionsDoclet.DocCommentToHtmlVisitor(true)
