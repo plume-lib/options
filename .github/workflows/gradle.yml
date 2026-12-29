@@ -57,6 +57,8 @@ jobs:
           distribution: 'temurin'
           java-version: ${{ matrix.java }}
           check-latest: true
+          # Cache the JDK but not the Gradle files, which the next step caches.
+          cache-jdk: true
           # Adoptium sometimes uploads the signature of an early-access JDK minutes after the JDK
           # itself.  For an early-access JDK, this value is the empty string, which makes
           # "setup-java" warn, rather than fail, if it cannot verify the signature.
