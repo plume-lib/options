@@ -1207,7 +1207,6 @@ public class OptionsDoclet implements Doclet {
     // LiteralTree is for {@code ...} and {@literal ...}.
     @Override
     public Void visitLiteral(LiteralTree node, StringBuilder sb) {
-      // The body is literal text rather than HTML, so escape it.
       sb.append(textToCodeHtml(node.getBody().getBody()));
       return null;
     }

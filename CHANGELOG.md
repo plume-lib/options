@@ -9,8 +9,6 @@
   A client that removes quote characters from the tokens itself should stop
   doing so; otherwise, it corrupts values that begin or end with a quote
   character.
-- `OptionsDoclet` escapes HTML special characters within `{@code ...}`,
-  `{@literal ...}`, and `{@link ...}`.
 
 ## 3.0.0 (2026-08-05)
 
