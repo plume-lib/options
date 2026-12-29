@@ -9,6 +9,8 @@
   A client that removes quote characters from the tokens itself should stop
   doing so; otherwise, it corrupts values that begin or end with a quote
   character.
+- With `-format javadoc`, `OptionsDoclet` wraps the text that follows a `<ul>`
+  list, and it retains the line breaks of a `<pre>` block.
 - With `-format javadoc`, the output of `OptionsDoclet` omits each block tag,
   such as `@see` or `@since`, in the Javadoc of an option.  `-format html`
   already omitted block tags.

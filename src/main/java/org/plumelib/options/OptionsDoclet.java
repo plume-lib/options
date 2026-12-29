@@ -46,6 +46,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -192,6 +194,23 @@ public class OptionsDoclet implements Doclet {
 
   /** The system-specific line separator. */
   private static final String LINE_SEPARATOR = System.lineSeparator();
+
+  /**
+   * Matches a token that helps to determine the extent of a block: a start tag or an end tag of a
+   * {@code <ul>} or {@code <pre>}, the beginning of an inline {@code {@code}} or {@code {@literal}}
+   * Javadoc tag, or a curly brace.
+   */
+  private static final Pattern BLOCK_TOKEN =
+      Pattern.compile("</?(?i:ul|pre)\\b[^>]*>|\\{@(?:code|literal)\\b|[{}]");
+
+  /**
+   * Matches the rest of a line that contains a {@code <pre>} tag, starting after the tag, if the
+   * line contains the first line of multi-line preformatted text. Does not match if the rest of the
+   * line contains only spaces, HTML tags, and the start of an inline Javadoc tag, or if it contains
+   * {@code </pre>}.
+   */
+  private static final Pattern TEXT_AFTER_PRE_TAG =
+      Pattern.compile("(?!.*</(?i:pre)\\b)(?:<[^>\n]*>|\\{@\\w+|\\h)*+.+\\R");
 
   /** How to use the Options doclet. */
   private static final String USAGE =
@@ -949,61 +968,150 @@ public class OptionsDoclet implements Doclet {
   }
 
   /**
-   * Refill the string so that each line is {@code refillWidth} characters long.
+   * Returns {@code in}, with its text refilled so that each line is at most {@code refillWidth}
+   * characters long. Does not refill a {@code <ul>} list or a {@code <pre>} block; only indents
+   * each of its lines by {@code padding}. Starts a new line before and after each such block. Also
+   * starts a new line after a {@code <pre>} tag that is followed by the first line of multi-line
+   * text, so that each line of the text has the same padding. A browser ignores that line break.
+   * Ignores a tag that is within an inline {@code {@code}} or {@code {@literal}} Javadoc tag.
    *
    * @param in the string to refill
    * @param padding each line, other than the first, starts with this many spaces
    * @param firstLinePadding the first line starts with this many spaces
-   * @param refillWidth the maximum width of each line in the output, including the padding
-   * @return a string in which no more than {@code refillWidth} characters appear between any two
-   *     end-of-line character sequences
+   * @param refillWidth the maximum width of each refilled line in the output, including the
+   *     padding; if it is not positive, this method returns {@code in}
+   * @return {@code in}, refilled
    */
-  @SuppressWarnings("PMD.AvoidReassigningParameters")
-  private String refill(String in, int padding, int firstLinePadding, int refillWidth) {
+  @SuppressWarnings("index:argument") // each index is 0 or comes from a match within `in`
+  /*package*/ static String refill(String in, int padding, int firstLinePadding, int refillWidth) {
     if (refillWidth <= 0) {
       return in;
     }
 
-    // suffix is text *not* to refill.
-    String suffix = null;
-    int ulPos = in.indexOf(LINE_SEPARATOR + "<ul>" + LINE_SEPARATOR);
-    if (ulPos != -1) {
-      @SuppressWarnings(
-          "index:argument") // https://github.com/panacekcz/checker-framework/issues/23
-      String suffixTemp = in.substring(ulPos + LINE_SEPARATOR.length());
-      suffix = suffixTemp;
-      in = in.substring(0, ulPos);
+    StringJoiner result = new StringJoiner(LINE_SEPARATOR);
+    // The index in `in` of the start of the current text or block, which is not yet in `result`.
+    int start = 0;
+    int textPadding = firstLinePadding;
+    // The number of <ul> and <pre> elements that contain the current token.  It is 0 within text.
+    int blockDepth = 0;
+    // The number of unclosed curly braces, starting from that of an inline @code or @literal tag.
+    // It is 0 outside such a tag.
+    int literalDepth = 0;
+    Matcher matcher = BLOCK_TOKEN.matcher(in);
+    while (matcher.find()) {
+      String token = matcher.group();
+      if (literalDepth > 0) {
+        if (token.startsWith("{")) {
+          literalDepth++;
+        } else if (token.equals("}")) {
+          literalDepth--;
+        }
+      } else if (token.startsWith("{@")) {
+        literalDepth = 1;
+      } else if (token.startsWith("</")) {
+        if (blockDepth > 0) {
+          blockDepth--;
+          if (blockDepth == 0) {
+            indentLines(in.substring(start, matcher.end()), padding, result);
+            start = matcher.end();
+            textPadding = padding;
+          }
+        }
+      } else if (token.startsWith("<")) {
+        if (blockDepth > 0) {
+          blockDepth++;
+        } else {
+          int lineStart = Math.max(start, in.lastIndexOf('\n', matcher.start()) + 1);
+          // If the start tag is the first text on its line, retain its indentation.
+          int blockStart =
+              in.substring(lineStart, matcher.start()).isBlank() ? lineStart : matcher.start();
+          refillText(in.substring(start, blockStart), padding, textPadding, refillWidth, result);
+          start = blockStart;
+          blockDepth = 1;
+        }
+        if (token.regionMatches(true, 0, "<pre", 0, 4)
+            && TEXT_AFTER_PRE_TAG.matcher(in).region(matcher.end(), in.length()).lookingAt()) {
+          indentLines(in.substring(start, matcher.end()), padding, result);
+          start = matcher.end();
+        }
+      }
+    }
+    String rest = in.substring(start);
+    if (blockDepth > 0) {
+      // The block has no end tag.
+      indentLines(rest, padding, result);
+    } else {
+      refillText(rest, padding, textPadding, refillWidth, result);
+    }
+    return result.toString();
+  }
+
+  /**
+   * Adds each line of {@code block} to {@code result}, indented by {@code padding}. If {@code
+   * block} starts with "@", possibly after spaces, replaces that character by an HTML entity.
+   *
+   * @param block the text to indent
+   * @param padding the number of spaces to add at the beginning of each line
+   * @param result the lines of output, to which this method adds
+   */
+  private static void indentLines(String block, int padding, StringJoiner result) {
+    String paddingStr = StringUtils.repeat(" ", padding);
+    escapeInitialAtSign(block).lines().forEach(line -> result.add(paddingStr + line));
+  }
+
+  /**
+   * Returns {@code text}, but with an HTML entity in place of an at sign that starts {@code text},
+   * possibly after spaces. Javadoc treats an at sign at the start of a line as a block tag.
+   *
+   * @param text text that will start a line of a Javadoc comment
+   * @return {@code text}, with an initial at sign escaped
+   */
+  private static String escapeInitialAtSign(String text) {
+    return text.replaceFirst("^(\\h*)@", "$1&#64;");
+  }
+
+  /**
+   * Refills {@code text} so that each line is at most {@code refillWidth} characters long, and adds
+   * each resulting line to {@code result}. Does not break a line before a word that starts with
+   * "@". If {@code text} itself starts with "@", replaces that character by an HTML entity. Does
+   * nothing if {@code text} is blank.
+   *
+   * @param text the text to refill
+   * @param padding each line, other than the first, starts with this many spaces
+   * @param firstLinePadding the first line starts with this many spaces
+   * @param refillWidth the maximum width of each line, including the padding; a line that contains
+   *     a longer word can exceed it
+   * @param result the lines of output, to which this method adds
+   */
+  private static void refillText(
+      String text, int padding, int firstLinePadding, int refillWidth, StringJoiner result) {
+    if (text.isBlank()) {
+      return;
     }
 
-    String compressedSpaces = in.replaceAll("[ \n\r]+", " ");
+    String compressedSpaces = text.strip().replaceAll("[ \t\n\r]+", " ");
     // Accommodate google-java-format bug: https://github.com/google/google-java-format/issues/84 .
     // In general, prefer {@code ...} to <code>...</code>.
     compressedSpaces = compressedSpaces.replaceAll("<code> ", "<code>");
-    if (compressedSpaces.startsWith(" ")) {
-      compressedSpaces = compressedSpaces.substring(1);
-    }
-    String oneLine = StringUtils.repeat(" ", firstLinePadding) + compressedSpaces;
+    // The text after a block starts a new line, even if it was on the same line as the end tag of
+    // the block.
+    compressedSpaces = escapeInitialAtSign(compressedSpaces);
     String paddingStr = StringUtils.repeat(" ", padding);
-    StringJoiner multiLine = new StringJoiner(LINE_SEPARATOR);
-    while (oneLine.length() > refillWidth) {
-      int breakLoc = oneLine.lastIndexOf(' ', refillWidth);
-      if (breakLoc == -1) {
-        break;
+    StringBuilder line = new StringBuilder(StringUtils.repeat(" ", firstLinePadding));
+    // The text to put before the next word.  It is empty if `line` contains no words.
+    String separator = "";
+    // Do not split before "@", because Javadoc treats "@" at the start of a line as a block tag.
+    for (String word : compressedSpaces.split(" (?!@)", -1)) {
+      if (!separator.isEmpty() && line.length() + 1 + word.length() > refillWidth) {
+        result.add(line);
+        line.setLength(0);
+        line.append(paddingStr);
+        separator = "";
       }
-      String firstPart = oneLine.substring(0, breakLoc);
-      if (firstPart.isBlank()) {
-        break;
-      }
-      multiLine.add(firstPart);
-      oneLine = paddingStr + oneLine.substring(breakLoc + 1);
+      line.append(separator).append(word);
+      separator = " ";
     }
-    multiLine.add(oneLine);
-    if (suffix != null) {
-      for (String line : suffix.lines().toList()) {
-        multiLine.add(paddingStr + line);
-      }
-    }
-    return multiLine.toString();
+    result.add(line);
   }
 
   /**
