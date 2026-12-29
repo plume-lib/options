@@ -137,7 +137,7 @@ public class TestOptionsDoclet {
   @Test
   public void testCommonIndentation() throws IOException {
     Assertions.assertEquals(
-        "First line\nsecond line.\n\n<p>A <b>bold</b>\n{@code code} word.",
+        "First line\nsecond line.\n\n<p>A <b>bold</b>\n<code>code</code> word.",
         toHtml(
             """
             /**
@@ -204,7 +204,7 @@ public class TestOptionsDoclet {
   @Test
   public void testSummaryTag() throws IOException {
     Assertions.assertEquals(
-        "The opposite of {@code #GREEN}. More text.",
+        "The opposite of <code>#GREEN</code>. More text.",
         toHtml("/** {@summary The opposite of {@link #GREEN}.} More text. */"));
   }
 
@@ -212,18 +212,19 @@ public class TestOptionsDoclet {
   @Test
   public void testValueTag() throws IOException {
     Assertions.assertEquals(
-        "At most {@code #LIMIT} entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
+        "At most <code>#LIMIT</code> entries.", toHtml("/** At most {@value #LIMIT} entries. */"));
   }
 
   /**
    * Tests that the HTML escapes an at sign that starts the label of a link, because Javadoc would
    * parse an at sign that starts a line as the start of a block tag. An at sign within a {@code
-   * @code} tag must not be escaped, because Javadoc does not interpret entities there.
+   * @code} tag is also escaped, because the HTML contains a {@code <code>} element instead of the
+   * tag.
    */
   @Test
   public void testAtSignInLinkLabel() throws IOException {
     Assertions.assertEquals(
-        "First line\n&#64;Foo is next to a@b.\n<pre>{@code int i;\n@Override\nvoid m()}</pre>",
+        "First line\n&#64;Foo is next to a@b.\n<pre><code>int i;\n&#64;Override\nvoid m()</code></pre>",
         toHtml(
             """
             /**
@@ -297,9 +298,50 @@ public class TestOptionsDoclet {
     Assertions.assertEquals(text, toHtml("/** " + text + " */"));
   }
 
+  /** Tests that the HTML retains indentation relative to a first line that is preformatted. */
+  @Test
+  public void testIndentationRelativeToFirstLine() throws IOException {
+    Assertions.assertEquals(
+        "<pre>first\n  second</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second</pre> */\
+            """));
+    Assertions.assertEquals(
+        "<pre>first\n  second\n\nthird</pre>",
+        toHtml(
+            """
+            /** <pre>first
+             *   second
+             *
+             * third</pre> */\
+            """));
+  }
+
   /** Tests a comment that contains only one line. */
   @Test
   public void testOneLine() throws IOException {
     Assertions.assertEquals("Only line.", toHtml("/** Only line. */"));
+  }
+
+  /** Tests that the HTML contains no inline Javadoc tag. */
+  @Test
+  public void testInlineTags() throws IOException {
+    Assertions.assertEquals(
+        "Use <code>--flag</code>, <code>String</code>, or the label.",
+        toHtml("/** Use {@code --flag}, {@link String}, or {@link String the label}. */"));
+  }
+
+  /** Tests that the HTML escapes the text of inline tags. */
+  @Test
+  public void testInlineTagEscaping() throws IOException {
+    Assertions.assertEquals(
+        "<code>#use(java.util.List&lt;String&gt;)</code>",
+        toHtml("/** {@link #use(java.util.List<String>)} */"));
+    Assertions.assertEquals(
+        "<code>List&lt;String&gt; &amp;amp;</code>", toHtml("/** {@code List<String> &amp;} */"));
+    Assertions.assertEquals(
+        "<code>{&#64;notARealTag value}</code>", toHtml("/** {@code {@notARealTag value}} */"));
   }
 }

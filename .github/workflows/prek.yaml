@@ -1,15 +1,19 @@
 name: Prek checks
 "on": [push, pull_request]
+permissions:
+  contents: read
 jobs:
   prek:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '25.0.5+100000002.0.LTS'
           cache: 'gradle'
-      - run: curl -fLSs https://raw.githubusercontent.com/CircleCI-Public/circleci-cli/main/install.sh | sudo bash
+          verify-signature: true
       - uses: j178/prek-action@v3.1.3
