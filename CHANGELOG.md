@@ -9,6 +9,14 @@
   A client that removes quote characters from the tokens itself should stop
   doing so; otherwise, it corrupts values that begin or end with a quote
   character.
+- With `-format javadoc`, the output of `OptionsDoclet` omits each block tag,
+  such as `@see` or `@since`, in the Javadoc of an option.  `-format html`
+  already omitted block tags.
+- If the Javadoc of an option contains only block tags, `OptionsDoclet` outputs
+  the description in the `@Option` annotation, as it already did for an option
+  without Javadoc.
+- With `-format javadoc`, `OptionsDoclet` outputs `*&#47;` in place of `*/`, which
+  would end the enclosing Javadoc comment.
 
 ## 3.0.0 (2026-08-05)
 
