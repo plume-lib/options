@@ -7,5 +7,14 @@
     "schedule:nonOfficeHours",
     ":disableDependencyDashboard"
   ],
-  "timezone": "America/Los_Angeles"
+  "timezone": "America/Los_Angeles",
+  "packageRules": [
+    {
+      "description": "Each major Java version in gradle.yml is chosen deliberately; for example, compilation requires a Java 21 toolchain.",
+      "matchFileNames": [".github/workflows/gradle.yml"],
+      "matchDepNames": ["java-jdk"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }

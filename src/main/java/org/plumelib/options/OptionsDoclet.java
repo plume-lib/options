@@ -1078,17 +1078,18 @@ public class OptionsDoclet implements Doclet {
    * Returns {@code text}, without the indentation that is common to every line after the first.
    * Also removes trailing spaces from each line after the first.
    *
-   * <p>This makes the output of this doclet independent of the JDK version. In a {@code
-   * DocCommentTree}, each line after the first retains the space that follows the asterisk, under
-   * JDK 24 and earlier. JDK 25 and later usually remove that space, but not if the comment's text
-   * starts on the same line as the opening delimiter.
+   * <p>This makes the output of this doclet independent of the JDK version, except in the case
+   * described below. In a {@code DocCommentTree}, each line after the first retains the space that
+   * follows the asterisk, under JDK 24 and earlier. JDK 25 and later usually remove that space, but
+   * not if the comment's text starts on the same line as the opening delimiter.
    *
    * <p>If the first line ends within a {@code <pre>} element, then indentation relative to the
    * first line is significant, so this method removes at most one space from the start of each
    * line: the space that follows the asterisk. If the JDK already removed that space, and every
    * line after the first is indented relative to the first line, then this method removes one space
    * too many. It cannot avoid doing so, because {@code text} does not indicate what the JDK
-   * removed.
+   * removed. Under JDK 24 and earlier, if the comment indents its text by more than one space, then
+   * the extra spaces remain on each line after the first.
    *
    * @param text all or part of the text of a Javadoc comment, without the comment delimiters and
    *     the asterisks
